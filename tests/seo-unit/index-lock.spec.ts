@@ -48,7 +48,7 @@ test.describe('index lock OFF (current production state)', () => {
       const images = (meta.openGraph as { images?: Array<{ url: string; width: number; height: number }> }).images;
       expect(images?.[0]).toMatchObject({ url: `${ORIGIN}/og/cucphuongtravel-1200x630.jpg`, width: 1200, height: 630 });
       expect((meta.twitter as { card?: string }).card).toBe('summary_large_image');
-      expect(meta.icons).toMatchObject({ icon: [{ url: '/favicon.ico' }, { url: '/icon.png' }] });
+      expect(meta.icons).toMatchObject({ icon: [{ url: '/icon.png' }], apple: [{ url: '/apple-icon.png' }] });
     });
   });
 

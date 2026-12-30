@@ -43,7 +43,8 @@ declare global {
   }
 }
 
-function clean(params: Record<string, unknown>): Record<string, Param> {
+/** Drops every key that is not allow-listed and trims/caps values (exported for tests). */
+export function sanitizeAnalyticsParams(params: Record<string, unknown>): Record<string, Param> {
   const result: Record<string, Param> = {};
   for (const [key, value] of Object.entries(params)) {
     if (!ALLOWED_PARAMS.has(key) || value === undefined || value === null || value === '') continue;
@@ -56,7 +57,7 @@ function clean(params: Record<string, unknown>): Record<string, Param> {
 
 export function trackEvent(name: AnalyticsEvent, params: Record<string, unknown> = {}): void {
   if (typeof window === 'undefined' || !window.__dvbAnalyticsReady || typeof window.gtag !== 'function') return;
-  window.gtag('event', name, clean(params));
+  window.gtag('event', name, sanitizeAnalyticsParams(params));
 }
 
 /**

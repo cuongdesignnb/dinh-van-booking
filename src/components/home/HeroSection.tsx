@@ -1,4 +1,5 @@
 import { Heart, Leaf, ShieldCheck, Users } from 'lucide-react';
+import { preload } from 'react-dom';
 import Image from '@/components/ui/ManagedImage';
 import { RichContentRenderer } from '@/components/content/RichContentRenderer';
 import type { PublicMediaAsset } from '@/lib/api/public';
@@ -37,10 +38,17 @@ export function HeroSection({ config, trust, image, mobileImage }: {
   const note = publicText(config.note);
   if (config.enabled !== true || !titleLine1) return null;
   const items = trust ? trustItems(trust) : [];
+  // Responsive preload for the LCP image (next/image only preloads the full file).
+  if (image?.src && image.srcSet && !mobileImage?.src) preload(image.src, { as: 'image', imageSrcSet: image.srcSet, imageSizes: '100vw', fetchPriority: 'high' });
   return (
     <section className="hh" aria-labelledby="hero-title">
       <div className="hh__media" aria-hidden="true">
-        {image?.src && <Image src={image.src} alt="" fill priority sizes="100vw" className={`hh__img${mobileImage?.src ? ' hh__img--desktop' : ''}`} unoptimized />}
+        {image?.src && (image.srcSet && !mobileImage?.src
+          // With WebP renditions the browser picks the width it needs (phones ≈ 720px
+          // instead of the full upload). This image is the LCP element: eager + high priority.
+          // eslint-disable-next-line @next/next/no-img-element -- /media is served by the API, not the Next optimizer
+          ? <img src={image.src} srcSet={image.srcSet} sizes="100vw" alt="" fetchPriority="high" decoding="async" className="hh__img hh__img--fill" />
+          : <Image src={image.src} alt="" fill priority fetchPriority="high" sizes="100vw" className={`hh__img${mobileImage?.src ? ' hh__img--desktop' : ''}`} unoptimized />)}
         {mobileImage?.src && <Image src={mobileImage.src} alt="" fill sizes="100vw" className="hh__img hh__img--mobile" unoptimized />}
       </div>
       <NatureBreeze />

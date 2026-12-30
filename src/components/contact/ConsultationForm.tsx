@@ -393,6 +393,7 @@ export function ConsultationForm({ initialContext, contextWarning }: { initialCo
         <p className="dialog__pending" role="status">
           {richDocumentHasContent(successMessage) ? <RichContentRenderer document={successMessage as RichDocument} /> : 'Yêu cầu của bạn đã được lưu.'}
         </p>
+        <p className="cform__notice">Đây chưa phải xác nhận đặt phòng: tình trạng phòng và giá sẽ được báo lại khi liên hệ với bạn.</p>
         <ul className="preview-list">
           {summary.map((l) => (
             <li key={l}>{l}</li>

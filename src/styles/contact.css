@@ -664,3 +664,10 @@ html[data-focus-source='keyboard'] .cfield__btn:focus-visible {
     line-height: 18px;
   }
 }
+
+.cform__notice {
+  margin: 0;
+  color: var(--dvb-ink-soft, #56625b);
+  font-size: 13px;
+  line-height: 1.5;
+}
