@@ -48,6 +48,51 @@ export class DestinationDetailsDto {
   @Type(() => Number)
   @IsNumber()
   mapY?: number | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  openingHours?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  ticketInfo?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  seasonNotes?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  safetyNotes?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  sourceNote?: string | null;
+
+  /** YYYY-MM-DD, or null/'' to clear. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(10)
+  verifiedAt?: string | null;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  latitude?: number | null;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  longitude?: number | null;
+
+  @IsOptional()
+  @IsBoolean()
+  coordinatesExact?: boolean;
 }
 
 export class ComboActivityDto {

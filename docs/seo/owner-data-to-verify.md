@@ -67,7 +67,12 @@ Các điểm sau đang đặt theo sơ đồ tham quan của vườn, **chưa c�
 - [ ] Lưu ý mùa vụ, an toàn, quy định bắt buộc hướng dẫn viên.
 - [ ] Ngày cập nhật hoặc xác minh gần nhất.
 
-CMS điểm đến hiện mới có: danh mục, vị trí (chữ), toạ độ minh hoạ trên sơ đồ, nội dung. Các trường giờ mở cửa, vé, nguồn, ngày xác minh, toạ độ GPS (chính xác/gần đúng) là hạng mục CMS tiếp theo. Trong lúc chờ, viết các thông tin này trong thân bài.
+Nhập các thông tin này ở Admin › Điểm đến › mục **Thông tin hữu ích đã xác minh** (không cần viết lẫn trong thân bài):
+
+- Giờ mở cửa, Thông tin vé, Mùa & thời điểm, Lưu ý an toàn: chép đúng theo nguồn chính thức. Để trống nếu chưa kiểm chứng; trang công khai chỉ hiện ô đã điền.
+- Nguồn thông tin và Ngày xác minh: hiện dưới khối "Thông tin hữu ích" dạng "Nguồn: … · Xác minh ngày …". Khi đã điền giờ mở cửa hoặc thông tin vé thì bắt buộc có ngày xác minh (hệ thống không cho lưu nếu thiếu).
+- Vĩ độ / Kinh độ: toạ độ GPS thật (khác với ghim trên bản đồ minh hoạ). Chỉ bật "Tọa độ GPS chính xác" khi đã đo tại chỗ hoặc lấy từ nguồn chính thức; chỉ khi đó toạ độ mới được đưa vào dữ liệu có cấu trúc (GeoCoordinates) cho Google. Toạ độ gần đúng vẫn hiện trên trang kèm ghi chú "vị trí gần đúng".
+- Giờ mở cửa không được chuyển thành `openingHoursSpecification` vì là văn bản tự do.
 
 ## 6. Nơi lưu trú (cho mỗi cơ sở trước khi xuất bản)
 

@@ -29,7 +29,12 @@ import { RowMenu, StatusBadge } from '@/components/admin/shared/ui';
 
 type ContentKind = 'stay' | 'combo' | 'destination' | 'article' | 'page';
 type MediaRef = { mediaId: string; role: string; position: number; url: string };
-type DestinationDetails = { category: string; location: string | null; mapX: number | null; mapY: number | null };
+type DestinationDetails = {
+  category: string; location: string | null; mapX: number | null; mapY: number | null;
+  /** Owner-verified facts; each stays empty until checked against an official source. */
+  openingHours: string | null; ticketInfo: string | null; seasonNotes: string | null; safetyNotes: string | null;
+  sourceNote: string | null; verifiedAt: string | null; latitude: number | null; longitude: number | null; coordinatesExact: boolean;
+};
 type ComboActivity = { text: string; timeText?: string | null };
 type ComboDay = { dayNo: number; title: string; timeRange?: string | null; activities: ComboActivity[] };
 type ComboDeparture = {
@@ -136,7 +141,35 @@ const KIND_LABEL: Record<ContentKind, string> = {
   page: 'Chuyên trang',
 };
 
-const EMPTY_DESTINATION: DestinationDetails = { category: 'Tự nhiên', location: '', mapX: null, mapY: null };
+const EMPTY_DESTINATION: DestinationDetails = {
+  category: 'Tự nhiên', location: '', mapX: null, mapY: null,
+  openingHours: null, ticketInfo: null, seasonNotes: null, safetyNotes: null, sourceNote: null, verifiedAt: null,
+  latitude: null, longitude: null, coordinatesExact: false,
+};
+
+/** Mirrors the API rules so the owner sees the problem before saving. */
+function destinationFactsError(destination: DestinationDetails | undefined): string | null {
+  if (!destination) return null;
+  const filled = (value: string | null) => !!value?.trim();
+  if ((filled(destination.openingHours) || filled(destination.ticketInfo)) && !filled(destination.verifiedAt)) {
+    return 'Giờ mở cửa hoặc thông tin vé cần có ngày xác minh.';
+  }
+  if ((destination.latitude === null) !== (destination.longitude === null)) return 'Cần nhập đủ cả vĩ độ và kinh độ.';
+  if (destination.latitude !== null && Math.abs(destination.latitude) > 90) return 'Vĩ độ phải trong khoảng -90 đến 90.';
+  if (destination.longitude !== null && Math.abs(destination.longitude) > 180) return 'Kinh độ phải trong khoảng -180 đến 180.';
+  return null;
+}
+
+const numberOrNull = (value: string): number | null => {
+  if (!value.trim()) return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+};
+
+const todayKey = () => {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+};
 const EMPTY_COMBO: ComboDetails = {
   code: '', durationDays: 2, durationNights: 1, pricingUnit: 'person', area: '', audienceTags: [],
   inclusions: [], exclusions: [], terms: [], destinationIds: [],
@@ -205,7 +238,10 @@ function formFromItem(item: ContentItem, kind: ContentKind): ContentForm {
   return {
     ...blank, id: item.id, version: item.version, title: item.title, slug: item.slug ?? '', excerpt: item.excerpt ?? '',
     metaTitle: item.metaTitle ?? '', metaDescription: item.metaDescription ?? '', featured: item.featured, noindex: item.noindex,
-    body: item.body ?? EMPTY_DOCUMENT, media: item.media ?? [], details: item.details ?? blank.details,
+    body: item.body ?? EMPTY_DOCUMENT, media: item.media ?? [],
+    details: item.details
+      ? (kind === 'destination' && item.details.destination ? { ...item.details, destination: { ...EMPTY_DESTINATION, ...item.details.destination } } : item.details)
+      : blank.details,
   };
 }
 
@@ -322,6 +358,8 @@ export function AdminContentList({ kind, title, routeMode, routeId, basePath: re
       const message = 'Nhập tiêu đề trước khi lưu.';
       setError(message); toast.error(message); return null;
     }
+    const factsError = kind === 'destination' ? destinationFactsError(form.details.destination) : null;
+    if (factsError) { setError(factsError); toast.error(factsError); return null; }
     setSaving(true); setError(null); setNotice(null);
     try {
       let media = form.media;
@@ -464,9 +502,25 @@ export function AdminContentList({ kind, title, routeMode, routeId, basePath: re
               {kind === 'destination' && destination && <div className="content-editor__section"><h4>Thông tin điểm đến</h4><div className="content-editor__grid">
                 <label className="afield"><span>Nhóm điểm đến *</span><input className="ainput" value={destination.category} onChange={(event) => updateDestination({ category: event.target.value })} required maxLength={100} placeholder="Ví dụ: Sinh thái" /></label>
                 <label className="afield"><span>Khu vực</span><input className="ainput" value={destination.location ?? ''} onChange={(event) => updateDestination({ location: event.target.value })} maxLength={160} placeholder="Ví dụ: Ninh Bình" /></label>
-                <label className="afield"><span>Tọa độ X</span><input className="ainput" type="number" step="0.001" value={destination.mapX ?? ''} onChange={(event) => updateDestination({ mapX: event.target.value ? Number(event.target.value) : null })} /></label>
-                <label className="afield"><span>Tọa độ Y</span><input className="ainput" type="number" step="0.001" value={destination.mapY ?? ''} onChange={(event) => updateDestination({ mapY: event.target.value ? Number(event.target.value) : null })} /></label>
+                <label className="afield"><span>Ghim bản đồ minh hoạ X (%)</span><input className="ainput" type="number" step="0.001" value={destination.mapX ?? ''} onChange={(event) => updateDestination({ mapX: event.target.value ? Number(event.target.value) : null })} /></label>
+                <label className="afield"><span>Ghim bản đồ minh hoạ Y (%)</span><input className="ainput" type="number" step="0.001" value={destination.mapY ?? ''} onChange={(event) => updateDestination({ mapY: event.target.value ? Number(event.target.value) : null })} /></label>
               </div></div>}
+
+              {kind === 'destination' && destination && <div className="content-editor__section content-editor__facts"><h4>Thông tin hữu ích đã xác minh</h4>
+                <p className="ahint">Chỉ nhập thông tin lấy từ nguồn chính thức (ví dụ thông báo của Vườn quốc gia, biển niêm yết tại điểm đến). Để trống nếu chưa kiểm chứng: website chỉ hiển thị ô đã điền, không tự suy đoán giá vé hay giờ mở cửa. Khi điền giờ mở cửa hoặc thông tin vé, bắt buộc có ngày xác minh.</p>
+                <div className="content-editor__grid">
+                  <label className="afield content-editor__wide"><span>Giờ mở cửa</span><textarea className="ainput" rows={2} value={destination.openingHours ?? ''} onChange={(event) => updateDestination({ openingHours: event.target.value })} maxLength={2000} placeholder="Chép đúng theo nguồn chính thức" /></label>
+                  <label className="afield content-editor__wide"><span>Thông tin vé</span><textarea className="ainput" rows={2} value={destination.ticketInfo ?? ''} onChange={(event) => updateDestination({ ticketInfo: event.target.value })} maxLength={2000} placeholder="Giá vé, đối tượng miễn/giảm… theo bảng giá niêm yết" /></label>
+                  <label className="afield content-editor__wide"><span>Mùa & thời điểm</span><textarea className="ainput" rows={2} value={destination.seasonNotes ?? ''} onChange={(event) => updateDestination({ seasonNotes: event.target.value })} maxLength={2000} /></label>
+                  <label className="afield content-editor__wide"><span>Lưu ý an toàn</span><textarea className="ainput" rows={2} value={destination.safetyNotes ?? ''} onChange={(event) => updateDestination({ safetyNotes: event.target.value })} maxLength={2000} /></label>
+                  <label className="afield"><span>Nguồn thông tin</span><input className="ainput" value={destination.sourceNote ?? ''} onChange={(event) => updateDestination({ sourceNote: event.target.value })} maxLength={500} placeholder="Ví dụ: Thông báo của Vườn quốc gia Cúc Phương" /></label>
+                  <label className="afield"><span>Ngày xác minh{(destination.openingHours?.trim() || destination.ticketInfo?.trim()) ? ' *' : ''}</span><input className="ainput" type="date" max={todayKey()} value={destination.verifiedAt ?? ''} onChange={(event) => updateDestination({ verifiedAt: event.target.value || null })} required={!!(destination.openingHours?.trim() || destination.ticketInfo?.trim())} /></label>
+                  <label className="afield"><span>Vĩ độ (latitude)</span><input className="ainput" type="number" step="0.000001" min="-90" max="90" value={destination.latitude ?? ''} onChange={(event) => updateDestination({ latitude: numberOrNull(event.target.value) })} placeholder="Để trống nếu chưa có GPS" /></label>
+                  <label className="afield"><span>Kinh độ (longitude)</span><input className="ainput" type="number" step="0.000001" min="-180" max="180" value={destination.longitude ?? ''} onChange={(event) => updateDestination({ longitude: numberOrNull(event.target.value) })} placeholder="Để trống nếu chưa có GPS" /></label>
+                  <label className="atoggle content-editor__wide"><input type="checkbox" checked={destination.coordinatesExact} disabled={destination.latitude === null || destination.longitude === null} onChange={(event) => updateDestination({ coordinatesExact: event.target.checked })} /><span className="atoggle__track"><span className="atoggle__thumb" /></span><span className="atoggle__text"><strong>Tọa độ GPS chính xác</strong><small>Chỉ bật khi đã đo hoặc lấy từ nguồn chính thức. Tọa độ gần đúng vẫn hiển thị kèm ghi chú “vị trí gần đúng” và không đưa vào dữ liệu có cấu trúc cho Google.</small></span></label>
+                  {destinationFactsError(destination) && <p className="ahint content-editor__wide" role="alert">{destinationFactsError(destination)}</p>}
+                </div>
+              </div>}
 
             {kind === 'combo' && combo && <div className="content-editor__section"><h4>Thông tin combo và lịch trình</h4><div className="content-editor__grid">
               <label className="afield"><span>Mã combo *</span><input className="ainput" value={combo.code} onChange={(event) => updateCombo({ code: event.target.value.toUpperCase() })} required maxLength={80} placeholder="DV-COMBO-01" /></label>
@@ -589,7 +643,7 @@ export function AdminContentList({ kind, title, routeMode, routeId, basePath: re
                   cover={currentCover ? { url: currentCover.url } : null} bodyDocument={form.body}
                   others={items.map((item) => ({ id: item.id, title: item.title, slug: item.slug, metaTitle: item.metaTitle, metaDescription: item.metaDescription }))}
                   selfId={form.id} slug={form.slug}
-                  schema={{ itineraryDays: combo?.days.filter((day) => day.title.trim() || day.activities.some((activity) => activity.text.trim())).length, authorName: article?.authorName }}
+                  schema={{ itineraryDays: combo?.days.filter((day) => day.title.trim() || day.activities.some((activity) => activity.text.trim())).length, authorName: article?.authorName, exactCoordinates: !!destination?.coordinatesExact && destination.latitude !== null && destination.longitude !== null }}
                 />
               </section>
             </aside>

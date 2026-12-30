@@ -375,6 +375,18 @@ model Destination {
   location  String?
   mapX      Decimal? @map("map_x") @db.Decimal(6, 3)
   mapY      Decimal? @map("map_y") @db.Decimal(6, 3)
+  /// Owner-verified facts. All optional; never filled from guesswork.
+  openingHours     String?   @map("opening_hours")
+  ticketInfo       String?   @map("ticket_info")
+  seasonNotes      String?   @map("season_notes")
+  safetyNotes      String?   @map("safety_notes")
+  /// Where the facts above came from (e.g. the park's official notice).
+  sourceNote       String?   @map("source_note")
+  verifiedAt       DateTime? @map("verified_at") @db.Date
+  latitude         Decimal?  @db.Decimal(9, 6)
+  longitude        Decimal?  @db.Decimal(9, 6)
+  /// true = exact GPS point; false = approximate (not emitted as GeoCoordinates).
+  coordinatesExact Boolean   @default(false) @map("coordinates_exact")
 
   content       ContentNode        @relation(fields: [contentId], references: [id], onDelete: Cascade)
   comboLinks    ComboDestination[]

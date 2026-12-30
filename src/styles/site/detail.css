@@ -279,3 +279,51 @@
 .page-detail .cp-page-hero__inner {
   padding-bottom: 78px;
 }
+
+/* Owner-verified facts ("Thông tin hữu ích") */
+.cp-facts__list {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+}
+
+.cp-facts__row {
+  display: grid;
+  grid-template-columns: minmax(140px, 190px) 1fr;
+  gap: 6px 18px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--dvb-hairline);
+}
+
+.cp-facts__row:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.cp-facts__row dt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.cp-facts__row dd {
+  margin: 0;
+  white-space: pre-line;
+}
+
+.cp-facts__hint {
+  color: var(--dvb-muted, #5b6b62);
+}
+
+.cp-facts__source {
+  margin: 18px 0 0;
+  font-size: 14px;
+  color: var(--dvb-muted, #5b6b62);
+}
+
+@media (max-width: 640px) {
+  .cp-facts__row {
+    grid-template-columns: 1fr;
+  }
+}

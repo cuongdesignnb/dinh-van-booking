@@ -198,6 +198,27 @@ test.describe('schema graph (§26–§41, §62)', () => {
     assertNoForbidden(graph);
   });
 
+  test('destination: GeoCoordinates only from exact owner GPS; free-text hours never become a specification', () => {
+    const base = { id: 'd1', name: 'Động Người Xưa', summary: 'Hang động', description: LONG, body: doc(LONG), image: { src: '/media/d.webp', alt: 'd' }, isDemo: false };
+    const facts = {
+      openingHours: '7:00 – 17:00 (theo thông báo của Vườn)', ticketInfo: 'Theo bảng giá niêm yết', seasonNotes: null, safetyNotes: null,
+      sourceNote: 'Thông báo của Vườn quốc gia', verifiedAt: '2026-12-01', latitude: 20.3123, longitude: 105.6012, coordinatesExact: true,
+    };
+    const exact = withIndexingEnv(() => buildDestinationGraph(site(), { ...base, facts } as unknown as Destination, '/diem-den/dong-nguoi-xua'));
+    expect(byType(exact, 'TouristAttraction')?.geo).toEqual({ '@type': 'GeoCoordinates', latitude: 20.3123, longitude: 105.6012 });
+    const exactJson = JSON.stringify(exact);
+    for (const key of ['openingHours', 'openingHoursSpecification', 'ticketInfo', 'offers', 'priceRange']) expect(exactJson, key).not.toContain(`"${key}"`);
+
+    const approximate = withIndexingEnv(() => buildDestinationGraph(site(), { ...base, facts: { ...facts, coordinatesExact: false } } as unknown as Destination, '/diem-den/dong-nguoi-xua'));
+    expect(byType(approximate, 'TouristAttraction')).toBeDefined();
+    assertNoForbidden(approximate);
+
+    const outOfRange = withIndexingEnv(() => buildDestinationGraph(site(), { ...base, facts: { ...facts, latitude: 120 } } as unknown as Destination, '/diem-den/dong-nguoi-xua'));
+    assertNoForbidden(outOfRange);
+    const missing = withIndexingEnv(() => buildDestinationGraph(site(), { ...base, facts: { ...facts, longitude: null } } as unknown as Destination, '/diem-den/dong-nguoi-xua'));
+    assertNoForbidden(missing);
+  });
+
   test('article: BlogPosting with a real Person author and dates; without author no BlogPosting', () => {
     const article = {
       id: 'a1', slug: 'mua-buom', path: '/bai-viet/mua-buom', title: 'Mùa bướm Cúc Phương', excerpt: 'x', body: doc(LONG), metaTitle: null, metaDescription: 'Mô tả',
@@ -242,5 +263,9 @@ test.describe('Admin schema status mirrors the builders', () => {
     expect(status.find((item) => item.type === 'AggregateRating')?.ok).toBe(false);
     expect(schemaStatus({ kind: 'article', hasSlug: false, hasCover: true, bodyTextLength: 300, noindex: false, authorName: 'A' }).find((item) => item.type === 'BreadcrumbList')?.ok).toBe(false);
     expect(schemaStatus({ kind: 'combo', hasSlug: true, hasCover: true, bodyTextLength: 10, noindex: true })).toEqual([{ type: 'JSON-LD', ok: false, note: 'trang đang noindex nên không phát schema' }]);
+    const destinationBase = { kind: 'destination' as const, hasSlug: true, hasCover: true, bodyTextLength: 300, noindex: false };
+    expect(schemaStatus(destinationBase).find((item) => item.type === 'GeoCoordinates')?.ok).toBe(false);
+    expect(schemaStatus({ ...destinationBase, exactCoordinates: true }).find((item) => item.type === 'GeoCoordinates')?.ok).toBe(true);
+    expect(schemaStatus({ ...destinationBase, exactCoordinates: true }).find((item) => item.type === 'OpeningHoursSpecification')?.ok).toBe(false);
   });
 });

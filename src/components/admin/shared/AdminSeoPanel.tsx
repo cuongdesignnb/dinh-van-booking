@@ -15,7 +15,7 @@ type Props = {
   hasCover: boolean;
   bodyText: string;
   noindex: boolean;
-  schema?: Pick<SchemaInputs, 'propertyKind' | 'roomTypeCount' | 'itineraryDays' | 'authorName'>;
+  schema?: Pick<SchemaInputs, 'propertyKind' | 'roomTypeCount' | 'itineraryDays' | 'authorName' | 'exactCoordinates'>;
   /** Cover image for the social preview; `alt` (when known) is checked for ALT text. */
   cover?: { url?: string | null; alt?: string | null } | null;
   /** Rich body (TipTap JSON): image ALT, heading order and internal links are checked. */

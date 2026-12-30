@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ContentService } from './content.service';
+import { ContentService, destinationRowData } from './content.service';
 import type { PrismaService } from '../prisma/prisma.service';
 import type { SettingsService } from '../settings/settings.service';
 
@@ -93,4 +93,35 @@ test('article content always gets a public projection row when optional details 
     create: { contentId: 'content-id', authorName: null, readMinutes: null },
     update: { authorName: null, readMinutes: null },
   }]);
+});
+
+test('destination facts: blanks become null and only exact, complete GPS keeps the exact flag', () => {
+  const data = destinationRowData({
+    category: ' Thiên nhiên ', location: '', seasonNotes: '   ', safetyNotes: ' Mang giày bám ',
+    latitude: 20.31, longitude: 105.6, coordinatesExact: true,
+  });
+  assert.equal(data.category, 'Thiên nhiên');
+  assert.equal(data.location, null);
+  assert.equal(data.seasonNotes, null);
+  assert.equal(data.safetyNotes, 'Mang giày bám');
+  assert.equal(data.openingHours, null);
+  assert.equal(data.verifiedAt, null);
+  assert.equal(data.coordinatesExact, true);
+  assert.equal(destinationRowData({ category: 'x', coordinatesExact: true }).coordinatesExact, false);
+});
+
+test('destination facts: opening hours or tickets require a verification date', () => {
+  assert.throws(() => destinationRowData({ category: 'x', openingHours: '7:00 – 17:00' }), /ngày xác minh/);
+  assert.throws(() => destinationRowData({ category: 'x', ticketInfo: 'Theo bảng giá' }), /ngày xác minh/);
+  const ok = destinationRowData({ category: 'x', ticketInfo: 'Theo bảng giá', verifiedAt: '2026-12-01', sourceNote: 'Thông báo của Vườn' });
+  assert.equal(ok.verifiedAt?.toISOString(), '2026-12-01T00:00:00.000Z');
+  assert.throws(() => destinationRowData({ category: 'x', verifiedAt: '2026-02-30' }), /không hợp lệ/);
+  assert.throws(() => destinationRowData({ category: 'x', verifiedAt: '01/12/2026' }), /YYYY-MM-DD/);
+  assert.throws(() => destinationRowData({ category: 'x', verifiedAt: '2999-01-01' }), /tương lai/);
+});
+
+test('destination facts: coordinates need both halves and valid ranges', () => {
+  assert.throws(() => destinationRowData({ category: 'x', latitude: 20 }), /vĩ độ và kinh độ/);
+  assert.throws(() => destinationRowData({ category: 'x', latitude: 91, longitude: 105 }), /Vĩ độ/);
+  assert.throws(() => destinationRowData({ category: 'x', latitude: 20, longitude: 181 }), /Kinh độ/);
 });
