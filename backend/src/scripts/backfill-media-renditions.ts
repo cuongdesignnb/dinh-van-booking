@@ -9,8 +9,10 @@ import { SettingsService } from '../settings/settings.service';
 /*
  * Creates the missing responsive WebP renditions (thumb/card/wide from
  * `media.processing`) for public images that were imported without them, e.g.
- * the 2172px logo seeded before renditions existed. The stored file is never
- * changed; only `<name>-<rendition>.webp` siblings are added and recorded.
+ * the 2172px logo seeded before renditions existed, or whose rendition rows point
+ * at files that are not on disk (e.g. a database copied without its media
+ * folder). The stored file is never changed; only `<name>-<rendition>.webp`
+ * siblings are (re)written and recorded.
  *
  *   npm run backfill:media-renditions            # dry run: lists what would be made
  *   npm run backfill:media-renditions -- --apply # writes files + DB rows
@@ -22,9 +24,14 @@ export function missingRenditions(
   width: number | null,
   existing: Record<string, Rendition>,
   rules: Array<{ name: string; width: number }>,
+  onDisk: (name: string) => boolean = () => true,
 ): Array<{ name: string; width: number }> {
   if (!width) return [];
-  return rules.filter((rule) => rule.width < width && !existing[rule.name]);
+  return rules.filter((rule) => rule.width < width && !(existing[rule.name] && onDisk(rule.name)));
+}
+
+async function fileExists(path: string): Promise<boolean> {
+  try { await access(path); return true; } catch { return false; }
 }
 
 export function renditionKey(storageKey: string, name: string): string {
@@ -48,11 +55,15 @@ async function run(): Promise<void> {
     let made = 0;
     for (const asset of assets) {
       const existing = (asset.renditions ?? {}) as Record<string, Rendition>;
-      const todo = missingRenditions(asset.width, existing, rules.renditions);
-      if (!todo.length) continue;
       const source = resolve(root, asset.storageKey);
       if (!source.startsWith(`${root}${sep}`)) continue;
-      try { await access(source); } catch { console.log(`SKIP ${asset.id} missing file`); continue; }
+      const present = new Set<string>();
+      for (const name of Object.keys(existing)) {
+        if (await fileExists(resolve(root, renditionKey(asset.storageKey, name)))) present.add(name);
+      }
+      const todo = missingRenditions(asset.width, existing, rules.renditions, (name) => present.has(name));
+      if (!todo.length) continue;
+      if (!(await fileExists(source))) { console.log(`SKIP ${asset.id} missing file`); continue; }
       console.log(`${asset.id} ${asset.storageKey} ${asset.width}px -> ${todo.map((item) => item.name).join(',')}`);
       if (!apply) { made += todo.length; continue; }
       const buffer = await readFile(source);

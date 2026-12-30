@@ -9,5 +9,7 @@ test('renditions are added only below the stored width and only when missing', (
   assert.deepEqual(missingRenditions(1000, { thumb: { url: '/media/x-thumb.webp', width: 320 } }, RULES).map((rule) => rule.name), ['card']);
   assert.deepEqual(missingRenditions(300, {}, RULES), []);
   assert.deepEqual(missingRenditions(null, {}, RULES), []);
+  const recorded = { thumb: { url: '/media/x-thumb.webp', width: 320 }, card: { url: '/media/x-card.webp', width: 720 } };
+  assert.deepEqual(missingRenditions(1000, recorded, RULES, (name) => name === 'thumb').map((rule) => rule.name), ['card']);
   assert.equal(renditionKey('2026/10/abc.webp', 'card'), '2026/10/abc-card.webp');
 });
