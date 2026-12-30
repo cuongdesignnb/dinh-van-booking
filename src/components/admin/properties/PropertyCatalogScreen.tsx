@@ -567,6 +567,7 @@ export function PropertyCatalogScreen({ routeMode, routeId }: { routeMode?: 'cre
                 <AdminSeoPanel
                   kind="stay" title={editForm.title} metaTitle={editForm.metaTitle} metaDescription={editForm.metaDescription}
                   path={editing.slug ? editing.path : null} hasCover={!!editCover}
+                  cover={editCover ? { url: editCover.url, alt: editCover.altText ?? '' } : null} bodyDocument={editForm.descriptionDocument}
                   bodyText={`${editForm.excerpt} ${richDocumentToText(editForm.descriptionDocument)}`} noindex={editForm.noindex}
                   schema={{ propertyKind: editForm.kind, roomTypeCount: editing.roomTypes.filter((room) => room.status === 'active').length }}
                 />

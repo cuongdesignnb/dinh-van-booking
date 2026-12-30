@@ -1,5 +1,9 @@
 import type { Metadata, Viewport } from 'next';
-import { getPublicSite } from '@/lib/api/public';
+import { Suspense } from 'react';
+import { getPublicPages, getPublicSite } from '@/lib/api/public';
+import { GA_MEASUREMENT_ID_PATTERN } from '@/lib/analytics';
+import { resolveCanonicalOrigin } from '@/lib/seo/policy-core';
+import { SiteAnalytics } from '@/components/seo/SiteAnalytics';
 import { metadataForSite } from '@/lib/seo/metadata';
 import { richDocumentToText } from '@/lib/content/rich-document';
 import { FocusSource } from '@/components/ui/FocusSource';
@@ -38,11 +42,28 @@ export const viewport: Viewport = {
   themeColor: '#1f4d3a',
 };
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+/** GA4 settings from Admin › Cài đặt › Thống kê; null when off, invalid or the API is down. */
+async function analyticsConfig(): Promise<{ measurementId: string; productionHost: string; privacyHref: string | null } | null> {
+  try {
+    const site = await getPublicSite();
+    const providers = (site['analytics.providers'] ?? {}) as { enabled?: unknown; googleAnalyticsId?: unknown };
+    const id = typeof providers.googleAnalyticsId === 'string' ? providers.googleAnalyticsId.trim().toUpperCase() : '';
+    if (providers.enabled !== true || !GA_MEASUREMENT_ID_PATTERN.test(id)) return null;
+    const pages = await getPublicPages().catch(() => []);
+    const privacy = pages.find((page) => page.slug === 'chinh-sach-bao-mat' && page.path);
+    return { measurementId: id, productionHost: new URL(resolveCanonicalOrigin(site)).hostname, privacyHref: privacy?.path ?? null };
+  } catch {
+    return null;
+  }
+}
+
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  const analytics = await analyticsConfig();
   return (
     <html lang="vi">
       <body>
         {children}
+        {analytics && <Suspense fallback={null}><SiteAnalytics {...analytics} /></Suspense>}
         <FocusSource />
       </body>
     </html>

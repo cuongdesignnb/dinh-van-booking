@@ -3,7 +3,7 @@ import type { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
 import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { resolve, sep } from 'node:path';
 import sharp from 'sharp';
 import { loadConfig } from '../common/config/env';
 import { documentToText } from '../content/document';
@@ -229,6 +229,18 @@ function approvedOrigin(value: unknown): string | null {
   }
 }
 
+/** `srcset` from the stored WebP renditions plus the full file, smallest first; null without renditions. */
+export function srcSetOf(row: { storageKey: string; width: number | null; renditions: unknown }): string | null {
+  const renditions = Object.values(record(row.renditions))
+    .map((value) => record(value))
+    .filter((value): value is { url: string; width: number } => typeof value.url === 'string' && value.url.startsWith('/media/') && typeof value.width === 'number');
+  if (!renditions.length || !row.width) return null;
+  return [...renditions.filter((item) => item.width < row.width!), { url: `/media/${row.storageKey}`, width: row.width }]
+    .sort((a, b) => a.width - b.width)
+    .map((item) => `${item.url} ${item.width}w`)
+    .join(', ');
+}
+
 function textOf(value: unknown): string {
   return documentToText(value) || (typeof value === 'string' ? value.trim() : '');
 }
@@ -251,7 +263,7 @@ export class PublicCatalogService {
     const mediaIds = [...new Set([...mediaIdsIn(settings), ...Object.values(ids).filter((id): id is string => typeof id === 'string' && id.length > 0)])];
     const rows = mediaIds.length ? await this.prisma.mediaAsset.findMany({
       where: { id: { in: mediaIds }, isDemo: false, visibility: 'public', processingStatus: 'ready' },
-      select: { id: true, storageKey: true, originalFilename: true, altText: true, caption: true, width: true, height: true },
+      select: { id: true, storageKey: true, originalFilename: true, altText: true, caption: true, width: true, height: true, renditions: true },
     }) : [];
     const byId = new Map(rows.map((row) => [row.id, row]));
     const toAsset = (id: unknown) => {
@@ -265,6 +277,7 @@ export class PublicCatalogService {
         width: row.width ?? undefined,
         height: row.height ?? undefined,
         caption: row.caption ?? undefined,
+        ...(srcSetOf(row) ? { srcSet: srcSetOf(row) } : {}),
       };
     };
     const assets = Object.fromEntries(rows.map((row) => [row.id, toAsset(row.id)]));
@@ -310,7 +323,15 @@ export class PublicCatalogService {
         && dataMode.usesDemoData !== true
         && typeof identity.name === 'string' && !!identity.name.trim()
         && !!identityDescription,
-      canonicalOrigin: origin && origin === approved ? origin : null,
+      // Canonical URLs always point at the production domain (same fallback as the
+      // website); `canonicalApproved` says whether it is also the Owner-approved one.
+      canonicalOrigin: origin ?? approved ?? 'https://cucphuongtravel.com',
+      canonicalApproved: !!origin && origin === approved,
+      locks: {
+        deployment: deploymentAllows,
+        admin: seo.robotsIndex === true,
+        approvedDomain: !!origin && origin === approved,
+      },
       blockedReasons,
       structuredData: {
         core: record(settings['seo.structuredData']).core !== false,
@@ -339,11 +360,15 @@ export class PublicCatalogService {
       where: { id, isDemo: false, visibility: 'public', processingStatus: 'ready' },
       select: { storageKey: true },
     });
-    if (!asset || asset.storageKey.includes('/') || asset.storageKey.includes('\\') || asset.storageKey.includes('..')) {
+    // Storage keys are dated sub-paths (`2026/10/<uuid>.webp`); only reject keys
+    // that would resolve outside the media root.
+    const root = resolve(this.config.mediaRoot);
+    const file = asset ? resolve(root, asset.storageKey) : '';
+    if (!asset || asset.storageKey.includes('\\') || !file.startsWith(`${root}${sep}`)) {
       throw new NotFoundException('Không tìm thấy favicon công khai');
     }
     try {
-      const source = await readFile(join(this.config.mediaRoot, asset.storageKey));
+      const source = await readFile(file);
       return await sharp(source, { failOn: 'error' }).resize(96, 96, { fit: 'contain', background: '#ffffff' }).png().toBuffer();
     } catch {
       throw new InternalServerErrorException('Không thể tạo favicon từ ảnh đã duyệt');
@@ -498,14 +523,18 @@ export class PublicCatalogService {
       return values.at(-1) ?? null;
     };
     for (const entry of eligible) paths.set(entry.path, entry.lastModified);
-    if (eligible.length) paths.set('/', latest());
+    const snapshot = await this.settings.publicSnapshot();
+    // The homepage is the brand page built from verified settings; it is listed
+    // whenever the hero and brand description exist, not only once listings do.
+    const hero = record(snapshot['home.hero']);
+    const identity = record(snapshot['brand.identity']);
+    if (eligible.length || (hero.enabled !== false && (textOf(hero.titleLine1) || textOf(hero.title)) && textOf(identity.description))) paths.set('/', latest());
     const collections: Array<[string, string]> = [
       ['/phong-nghi', 'stay'], ['/combo-du-lich', 'combo'], ['/diem-den', 'destination'],
       ['/bai-viet', 'article'], ['/chuyen-trang', 'page'],
     ];
     for (const [path, kind] of collections) if (indexableByKind.has(kind)) paths.set(path, latest(kind));
 
-    const snapshot = await this.settings.publicSnapshot();
     const contact = record(snapshot['brand.contact']);
     if ((typeof contact.phone === 'string' && contact.phone.trim()) || (typeof contact.email === 'string' && contact.email.trim())) {
       paths.set('/lien-he', null);

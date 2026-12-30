@@ -18,11 +18,10 @@ import { STAY_TYPES } from '@/lib/catalog/constants';
 import { PageShell } from '@/components/layout/PageShell';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { getPublicCombos, getPublicDestinations, getPublicReviews, getPublicSeoUrls, getPublicSite, getPublicStays } from '@/lib/api/public';
-import { isSubstantivePublicContent } from '@/lib/seo/content';
 import { buildPageMetadata } from '@/lib/seo/metadata';
 import { isSeoSchemaAllowed } from '@/lib/seo/policy';
 import { buildSiteGraph } from '@/lib/seo/schema';
-import { publicAsset, publicSectionHidden, publicSectionOrder, publicSetting, publicText, richDocumentHasContent } from '@/lib/public-content';
+import { publicAsset, publicRecord, publicSectionHidden, publicSectionOrder, publicSetting, publicText, richDocumentHasContent } from '@/lib/public-content';
 import { richDocumentToText } from '@/lib/content/rich-document';
 import type { ReactNode } from 'react';
 import type { Stay } from '@/data/stays';
@@ -36,16 +35,11 @@ const hasFaqItem = (value: unknown) => visibleRows(value).some((item) =>
   !!publicText(item.question) && (typeof item.answer === 'string' ? !!publicText(item.answer) : richDocumentHasContent(item.answer)));
 
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
-  const [query, site, stays, destinations, urls] = await Promise.all([
-    searchParams,
-    getPublicSite(),
-    getPublicStays(),
-    getPublicDestinations(),
-    getPublicSeoUrls(),
-  ]);
-  const eligible = urls.some((entry) => entry.path === '/')
-    && (stays.some((stay) => !stay.noindex && isSubstantivePublicContent(stay.descriptionDocument ?? stay.description))
-      || destinations.some((destination) => !destination.noindex && isSubstantivePublicContent(destination.body ?? destination.description)));
+  const [query, site, urls] = await Promise.all([searchParams, getPublicSite(), getPublicSeoUrls()]);
+  // The homepage is the brand/entity page: its hero, reasons, FAQ and contact
+  // blocks come from verified settings, so it does not wait for published
+  // stays or destinations (the backend sitemap applies the same rule).
+  const eligible = urls.some((entry) => entry.path === '/');
   return buildPageMetadata({
     path: '/',
     title: typeof site.seo.defaultTitle === 'string' ? site.seo.defaultTitle : site.identity.name,
@@ -64,10 +58,14 @@ export default async function HomePage({ searchParams }: Props) {
     getPublicReviews(),
     getPublicSite(),
   ]);
-  const hasIndexableContent = stays.some((stay) => !stay.noindex && isSubstantivePublicContent(stay.descriptionDocument ?? stay.description))
-    || destinations.some((destination) => !destination.noindex && isSubstantivePublicContent(destination.body ?? destination.description));
-  const structuredData = isSeoSchemaAllowed(site, '/', { eligible: hasIndexableContent, searchParams: query })
-    ? buildSiteGraph(site, { path: '/', title: typeof site.seo.defaultTitle === 'string' ? site.seo.defaultTitle : site.identity.name!, description: typeof site.seo.defaultDescription === 'string' ? site.seo.defaultDescription : richDocumentToText(site.identity.description) })
+  // WebSite + Organization describe the brand itself; they do not depend on listings.
+  const structuredData = isSeoSchemaAllowed(site, '/', { eligible: true, searchParams: query })
+    ? buildSiteGraph(site, {
+      // Same title/description as the page's <title> and meta description (Admin › SEO theo từng trang › Trang chủ).
+      path: '/',
+      title: publicText(publicRecord(publicSetting(site, 'seo.pages').home).title) || (typeof site.seo.defaultTitle === 'string' ? site.seo.defaultTitle : site.identity.name!),
+      description: publicText(publicRecord(publicSetting(site, 'seo.pages').home).description) || (typeof site.seo.defaultDescription === 'string' ? site.seo.defaultDescription : richDocumentToText(site.identity.description)),
+    })
     : null;
   const configs = {
     hero: publicSetting(site, 'home.hero'),

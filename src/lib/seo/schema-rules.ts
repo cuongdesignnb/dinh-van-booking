@@ -60,7 +60,7 @@ export function schemaStatus(input: SchemaInputs): SchemaStatusItem[] {
     items.push(entity('TouristTrip', [...base, [(input.itineraryDays ?? 0) > 0, 'lịch trình']]));
     items.push({ type: 'Offer', ok: false, note: 'chưa bật: cần lịch khởi hành và giá công khai đã xác minh' });
   } else if (input.kind === 'destination') {
-    items.push(entity('TouristDestination', base));
+    items.push(entity('TouristAttraction', base));
     items.push({ type: 'GeoCoordinates', ok: false, note: 'bỏ qua: toạ độ bản đồ minh hoạ không phải toạ độ thật' });
   } else if (input.kind === 'article') {
     items.push(entity('BlogPosting', [...base, [!!input.authorName?.trim(), 'tác giả']]));

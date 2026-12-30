@@ -189,7 +189,7 @@ export const SETTING_DEFINITIONS: SettingDefinition[] = [
   def({
     key: 'analytics.providers',
     group: 'seo',
-    label: 'Thống kê',
+    label: 'Thống kê (Google Analytics 4)',
     description: 'Chỉ nạp script khi có mã thật; không gửi thông tin cá nhân.',
     isPublic: true,
     schemaVersion: 1,

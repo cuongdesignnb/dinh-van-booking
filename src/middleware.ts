@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { ALWAYS_NOINDEX_PATTERN, CONTENT_SECTIONS as SECTION_BY_KIND, PUBLIC_ROUTES, RESERVED_ROOT_SEGMENTS } from '@/lib/routes';
 
 const ROOT_RESERVED = new Set<string>([
-  ...RESERVED_ROOT_SEGMENTS, 'robots.txt', 'sitemap.xml', 'favicon.ico', 'icon.svg', 'apple-icon.png',
+  ...RESERVED_ROOT_SEGMENTS, 'robots.txt', 'sitemap.xml', 'favicon.ico', 'icon.png', 'apple-icon.png',
 ]);
 const CONTENT_SECTIONS = new Set<string>([...Object.values(SECTION_BY_KIND).filter(Boolean), PUBLIC_ROUTES.staticPages]);
 
@@ -27,6 +27,28 @@ function isContentPath(pathname: string): boolean {
   return !!decoded && !decoded.includes('/') && /^[a-z0-9-]+$/i.test(decoded);
 }
 
+/** Production host; `SEO_APPROVED_CANONICAL_ORIGIN` overrides it for another deployment. */
+function canonicalHost(): string {
+  try {
+    return new URL(process.env.SEO_APPROVED_CANONICAL_ORIGIN || 'https://cucphuongtravel.com').host;
+  } catch {
+    return 'cucphuongtravel.com';
+  }
+}
+
+/**
+ * `www.` → apex in one 301 hop (path and query kept). HTTP → HTTPS is done by
+ * the TLS proxy in front of the stack (see docs/seo/launch-checklist.md): the
+ * app only sees plain HTTP from the gateway and must not guess the scheme.
+ */
+function wwwRedirect(request: NextRequest): NextResponse | null {
+  const host = (request.headers.get('x-forwarded-host') ?? request.headers.get('host') ?? '').split(',')[0].trim().toLowerCase();
+  const apex = canonicalHost();
+  if (host !== `www.${apex}`) return null;
+  const { pathname, search } = request.nextUrl;
+  return NextResponse.redirect(`https://${apex}${pathname}${search}`, 301);
+}
+
 /** Human routes are lowercase; `/Phong-Nghi` → 308 `/phong-nghi` (one hop, query kept). */
 function lowercaseRedirect(request: NextRequest): NextResponse | null {
   const { pathname } = request.nextUrl;
@@ -37,6 +59,8 @@ function lowercaseRedirect(request: NextRequest): NextResponse | null {
 }
 
 export async function middleware(request: NextRequest) {
+  const www = wwwRedirect(request);
+  if (www) return www;
   const lowercase = lowercaseRedirect(request);
   if (lowercase) return lowercase;
   const response = NextResponse.next();
@@ -44,6 +68,9 @@ export async function middleware(request: NextRequest) {
     // Private/transactional routes stay out of search even after indexing is enabled.
     response.headers.set('X-Robots-Tag', 'noindex, follow');
   } else if (process.env.SEO_INDEXING_ALLOWED !== 'true') {
+    // Deployment lock: every public response says noindex until the Owner opens
+    // indexing. Once the deployment allows it, per-page <meta name="robots">
+    // (Admin switch, drafts, query variants) decides and no global header remains.
     response.headers.set('X-Robots-Tag', 'noindex, follow');
   }
 
@@ -78,5 +105,5 @@ function serviceUnavailable() {
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|icon.svg|apple-icon.png|media/|api/).*)'],
+  matcher: ['/((?!_next/static|_next/image|favicon.ico|icon.png|apple-icon.png|og/|fonts/|media/|api/).*)'],
 };

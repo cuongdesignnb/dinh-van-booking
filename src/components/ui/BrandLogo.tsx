@@ -1,7 +1,6 @@
 'use client';
 
 import { useSiteData } from '@/components/site/SiteDataProvider';
-import Image from '@/components/ui/ManagedImage';
 
 /** Round mountain mark: deep green disc, white karst peaks and a river line. */
 export function CucPhuongMark({ className, size = 52, onDark = false }: { className?: string; size?: number; onDark?: boolean }) {
@@ -27,7 +26,10 @@ export function BrandLogo({ variant = 'header' }: { variant?: 'header' | 'footer
   return (
     <span className={`brand brand--${variant}${imageOnly ? ' brand--image-only' : ''}`}>
       {logo?.src
-        ? <Image className="brand__mark brand__mark--img" src={logo.src} alt={logo.alt || site.name} width={logo.width ?? 600} height={logo.height ?? 200} unoptimized />
+        // Shown ≤ 240px wide: with renditions the browser takes the 320/720px WebP
+        // instead of the full upload. The header logo is above the fold → not lazy.
+        // eslint-disable-next-line @next/next/no-img-element -- /media is served by the API, not the Next optimizer
+        ? <img className="brand__mark brand__mark--img" src={logo.src} srcSet={logo.srcSet} sizes={logo.srcSet ? '240px' : undefined} alt={logo.alt && logo.alt !== 'Logo' ? logo.alt : site.name || 'Logo'} width={logo.width ?? 600} height={logo.height ?? 200} loading={variant === 'header' ? 'eager' : 'lazy'} decoding="async" />
         : <CucPhuongMark className="brand__mark" onDark={variant === 'footer'} />}
       {!imageOnly && <span className="brand__text">
         {site.name && <span className="brand__name">{site.name}</span>}

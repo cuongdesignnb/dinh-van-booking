@@ -586,6 +586,9 @@ export function AdminContentList({ kind, title, routeMode, routeId, basePath: re
                   kind={kind} title={form.title} metaTitle={form.metaTitle} metaDescription={form.metaDescription}
                   path={form.slug ? savedItem?.path ?? publicPath(kind, form.slug) : null}
                   hasCover={!!currentCover} bodyText={richDocumentToText(form.body)} noindex={form.noindex}
+                  cover={currentCover ? { url: currentCover.url } : null} bodyDocument={form.body}
+                  others={items.map((item) => ({ id: item.id, title: item.title, slug: item.slug, metaTitle: item.metaTitle, metaDescription: item.metaDescription }))}
+                  selfId={form.id} slug={form.slug}
                   schema={{ itineraryDays: combo?.days.filter((day) => day.title.trim() || day.activities.some((activity) => activity.text.trim())).length, authorName: article?.authorName }}
                 />
               </section>

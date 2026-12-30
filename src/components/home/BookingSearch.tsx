@@ -10,6 +10,7 @@ import { formatShort } from '@/lib/dates';
 import { onFocusSearch } from '@/lib/events';
 import { selectionQuery } from '@/lib/selection';
 import { useSiteData } from '@/components/site/SiteDataProvider';
+import { nightsBetween, trackEvent } from '@/lib/analytics';
 
 type Open = null | 'in' | 'out' | 'guests';
 export type SearchOption = { value: string; label: string };
@@ -87,6 +88,7 @@ export function BookingSearch({ areas = [], types = [], areaLabel = '' }: { area
     }
     if (area) query.set('area', area);
     if (type) query.set('types', type);
+    trackEvent('search_availability', { method: 'stay_list', check_in: checkIn || undefined, check_out: checkOut || undefined, nights: nightsBetween(checkIn, checkOut), adults, children, area: area || undefined });
     router.push(`/phong-nghi?${query}`);
   };
 
@@ -129,7 +131,7 @@ export function BookingSearch({ areas = [], types = [], areaLabel = '' }: { area
           aria-labelledby={`${uid}-in-l ${uid}-in-v`}
           onClick={() => setOpen(open === 'in' ? null : 'in')}
         >
-          <span className="hs__label" id={`${uid}-in-l`}>Ngày nhận phòng</span>
+          <span className="hs__label" id={`${uid}-in-l`}>Ngày nhận phòng</span>{' '}
           <span className="hs__value" id={`${uid}-in-v`} data-empty={!checkIn || undefined}>{checkIn ? formatShort(checkIn) : 'Chọn ngày'}</span>
         </button>
       </div>
@@ -148,7 +150,7 @@ export function BookingSearch({ areas = [], types = [], areaLabel = '' }: { area
           aria-labelledby={`${uid}-out-l ${uid}-out-v`}
           onClick={() => setOpen(open === 'out' ? null : 'out')}
         >
-          <span className="hs__label" id={`${uid}-out-l`}>Ngày trả phòng</span>
+          <span className="hs__label" id={`${uid}-out-l`}>Ngày trả phòng</span>{' '}
           <span className="hs__value" id={`${uid}-out-v`} data-empty={!checkOut || undefined}>{checkOut ? formatShort(checkOut) : 'Chọn ngày'}</span>
         </button>
       </div>
@@ -165,7 +167,7 @@ export function BookingSearch({ areas = [], types = [], areaLabel = '' }: { area
           aria-labelledby={`${uid}-g-l ${uid}-g-v`}
           onClick={() => setOpen(open === 'guests' ? null : 'guests')}
         >
-          <span className="hs__label" id={`${uid}-g-l`}>Số khách</span>
+          <span className="hs__label" id={`${uid}-g-l`}>Số khách</span>{' '}
           <span className="hs__value" id={`${uid}-g-v`}>{adults + children} khách</span>
         </button>
         <ChevronDown className="hs__chev" size={18} aria-hidden="true" />

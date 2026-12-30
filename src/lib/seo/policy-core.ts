@@ -40,8 +40,23 @@ export function normalizeApprovedOrigin(value: unknown): string | null {
   }
 }
 
+/**
+ * The production domain. Canonical URLs, og:url and JSON-LD ids always point
+ * here (even while indexing is locked), so previews and the www/http variants
+ * never compete with it. It never opens indexing: that needs the locks below.
+ */
+export const DEFAULT_CANONICAL_ORIGIN = 'https://cucphuongtravel.com';
+
+/** Admin `seo.defaults.canonicalBase` → deployment `SEO_APPROVED_CANONICAL_ORIGIN` → production domain. */
+export function resolveCanonicalOrigin(site: Pick<PublicSiteData, 'seo'> | null | undefined): string {
+  return normalizeApprovedOrigin(object(site?.seo).canonicalBase)
+    ?? normalizeApprovedOrigin(process.env.SEO_APPROVED_CANONICAL_ORIGIN)
+    ?? DEFAULT_CANONICAL_ORIGIN;
+}
+
 export interface SeoPolicy {
-  canonicalOrigin: string | null;
+  /** Where canonical URLs point. Always set; it does not mean indexing is allowed. */
+  canonicalOrigin: string;
   indexingAllowed: boolean;
   blockedReasons: string[];
 }
@@ -71,12 +86,14 @@ export function getSeoPolicy(site: PublicSiteData): SeoPolicy {
     blockedReasons.push('Thiếu tên hoặc mô tả thương hiệu đã xác nhận');
   }
 
-  const canonicalOrigin = configuredOrigin && approvedOrigin === configuredOrigin ? configuredOrigin : null;
+  // Indexing needs all three locks: the deployment switch, the Admin switch and
+  // an Admin domain that matches the Owner-approved domain of the deployment.
+  const approvedMatch = configuredOrigin !== null && approvedOrigin === configuredOrigin;
   return {
-    canonicalOrigin,
+    canonicalOrigin: resolveCanonicalOrigin(site),
     indexingAllowed: deploymentAllows
       && seo.robotsIndex === true
-      && canonicalOrigin !== null
+      && approvedMatch
       && dataMode.usesDemoData !== true
       && !!brandName
       && !!brandDescription,
@@ -91,6 +108,11 @@ const FILTER_KEYS = new Set([
   'minprice', 'maxprice', 'sort', 'view', 'category', 'tag', 'checkin', 'checkout', 'check_in', 'check_out',
 ]);
 const DETAIL_UI_KEYS = new Set(['date', 'dates', 'adults', 'children', 'rooms', 'checkin', 'checkout', 'check_in', 'check_out']);
+/**
+ * Pages whose query only pre-fills a form (`/lien-he?intent=combo&adults=2`):
+ * the variant is noindex and canonical to the clean page; the form keeps the params.
+ */
+const PREFILL_PAGES = new Set(['/lien-he']);
 
 export interface QuerySeoPolicy {
   noindex: boolean;
@@ -105,6 +127,7 @@ export function classifySeoQuery(path: string, params: URLSearchParams): QuerySe
   if (keys.every((key) => /^utm_/i.test(key) || ['gclid', 'fbclid', 'msclkid'].includes(key.toLowerCase()))) {
     return { noindex: false, canonicalPath: path };
   }
+  if (PREFILL_PAGES.has(path.replace(/\/+$/, ''))) return { noindex: true, canonicalPath: path.replace(/\/+$/, '') };
   if (keys.every((key) => DETAIL_UI_KEYS.has(key.toLowerCase())) && DETAIL_PATH.test(path)) {
     return { noindex: false, canonicalPath: path };
   }
@@ -145,7 +168,11 @@ export function isSeoSchemaAllowed(
   for (const [key, raw] of Object.entries(options.searchParams ?? {})) {
     for (const value of Array.isArray(raw) ? raw : raw === undefined ? [] : [raw]) params.append(key, value);
   }
-  return getSeoPolicy(site).indexingAllowed
+  // JSON-LD describes the page as it would be indexed; it is emitted while the
+  // index lock is on too (noindex pages are not crawled into results anyway),
+  // so templates can be validated before launch. Page/query noindex still wins.
+  const structured = object((site as Record<string, unknown>)['seo.structuredData']);
+  return structured.core !== false
     && options.eligible
     && options.noindex !== true
     && !classifySeoQuery(path, params).noindex;

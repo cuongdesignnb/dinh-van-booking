@@ -1,4 +1,5 @@
 import { apiRequest, ApiError } from '@/lib/api/client';
+import { nightsBetween, trackEvent, trackOnce } from '@/lib/analytics';
 
 export interface ConsultationDraft {
   name: string;
@@ -30,6 +31,16 @@ export interface ConsultationAdapter {
 /** A success is returned only after the API transaction commits the inquiry. */
 export const apiAdapter: ConsultationAdapter = {
   async submit(draft, idempotencyKey) {
+    // Analytics never receive the visitor's name, phone, email or message.
+    const funnel = {
+      lead_type: draft.context?.intent ?? 'general',
+      item_id: draft.context?.id || undefined,
+      nights: nightsBetween(draft.checkIn, draft.checkOut),
+      adults: draft.adults ?? undefined,
+      children: draft.children ?? undefined,
+      rooms: draft.rooms ?? undefined,
+    };
+    trackEvent('request_quote', funnel);
     try {
       const result = await apiRequest<{ id: string }>('/inquiries', {
         method: 'POST',
@@ -49,6 +60,8 @@ export const apiAdapter: ConsultationAdapter = {
           roomTypeId: draft.context?.roomTypeId,
         }),
       });
+      // Reported only once the API has stored the request; same id on retry → counted once.
+      trackOnce('generate_lead', result.id, funnel);
       return { status: 'submitted', id: result.id };
     } catch (error) {
       if (error instanceof ApiError && error.status >= 400 && error.status < 500) {
