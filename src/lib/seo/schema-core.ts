@@ -2,8 +2,7 @@ import type { Destination } from '@/data/destinations';
 import type { Stay } from '@/data/stays';
 import type { PublicSiteData } from '@/lib/api/public';
 import type { PublicArticleRecord } from '@/lib/api/public';
-import { canonicalUrl, getSiteName, normalizeApprovedOrigin } from './policy-core';
-import { getSeoPolicy } from './policy-core';
+import { canonicalUrl, getSiteName, resolveCanonicalOrigin } from './policy-core';
 import { isSubstantivePublicContent } from './content';
 import { lodgingSchemaType } from './schema-rules';
 import { richDocumentToText } from '@/lib/content/rich-document';
@@ -30,14 +29,15 @@ export function serializeJsonLd(value: JsonValue): string {
     .replace(/\u2029/g, '\\u2029');
 }
 
+/**
+ * Canonical origin for JSON-LD ids and URLs. Pages decide eligibility with
+ * `isSeoSchemaAllowed` (content + page/query noindex); the index lock does not
+ * hide JSON-LD, so templates can be validated before launch.
+ */
 function siteOrigin(site: PublicSiteData): string | null {
-  const policy = getSeoPolicy(site);
-  if (!policy.indexingAllowed || !policy.canonicalOrigin) return null;
   const structured = site['seo.structuredData'] as { core?: unknown } | undefined;
   if (structured?.core === false) return null;
-  const origin = normalizeApprovedOrigin(site.seo.canonicalBase);
-  const approved = normalizeApprovedOrigin(process.env.SEO_APPROVED_CANONICAL_ORIGIN);
-  return origin && origin === approved ? origin : null;
+  return resolveCanonicalOrigin(site);
 }
 
 function abs(origin: string, path: string | null | undefined): string | undefined {
@@ -249,7 +249,7 @@ export function buildDestinationGraph(site: PublicSiteData, destination: Destina
   if (page) page.mainEntity = { '@id': `${url}#destination` };
   // No GeoCoordinates: destination map X/Y are illustrative pin positions, not lat/lng.
   graphNodes(graph).push({
-    '@type': 'TouristDestination',
+    '@type': 'TouristAttraction',
     '@id': `${url}#destination`,
     name: destination.name,
     url,

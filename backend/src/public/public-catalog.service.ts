@@ -3,7 +3,7 @@ import type { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
 import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { resolve, sep } from 'node:path';
 import sharp from 'sharp';
 import { loadConfig } from '../common/config/env';
 import { documentToText } from '../content/document';
@@ -339,11 +339,15 @@ export class PublicCatalogService {
       where: { id, isDemo: false, visibility: 'public', processingStatus: 'ready' },
       select: { storageKey: true },
     });
-    if (!asset || asset.storageKey.includes('/') || asset.storageKey.includes('\\') || asset.storageKey.includes('..')) {
+    // Storage keys are dated sub-paths (`2026/10/<uuid>.webp`); only reject keys
+    // that would resolve outside the media root.
+    const root = resolve(this.config.mediaRoot);
+    const file = asset ? resolve(root, asset.storageKey) : '';
+    if (!asset || asset.storageKey.includes('\\') || !file.startsWith(`${root}${sep}`)) {
       throw new NotFoundException('Không tìm thấy favicon công khai');
     }
     try {
-      const source = await readFile(join(this.config.mediaRoot, asset.storageKey));
+      const source = await readFile(file);
       return await sharp(source, { failOn: 'error' }).resize(96, 96, { fit: 'contain', background: '#ffffff' }).png().toBuffer();
     } catch {
       throw new InternalServerErrorException('Không thể tạo favicon từ ảnh đã duyệt');
@@ -498,14 +502,18 @@ export class PublicCatalogService {
       return values.at(-1) ?? null;
     };
     for (const entry of eligible) paths.set(entry.path, entry.lastModified);
-    if (eligible.length) paths.set('/', latest());
+    const snapshot = await this.settings.publicSnapshot();
+    // The homepage is the brand page built from verified settings; it is listed
+    // whenever the hero and brand description exist, not only once listings do.
+    const hero = record(snapshot['home.hero']);
+    const identity = record(snapshot['brand.identity']);
+    if (eligible.length || (hero.enabled !== false && (textOf(hero.titleLine1) || textOf(hero.title)) && textOf(identity.description))) paths.set('/', latest());
     const collections: Array<[string, string]> = [
       ['/phong-nghi', 'stay'], ['/combo-du-lich', 'combo'], ['/diem-den', 'destination'],
       ['/bai-viet', 'article'], ['/chuyen-trang', 'page'],
     ];
     for (const [path, kind] of collections) if (indexableByKind.has(kind)) paths.set(path, latest(kind));
 
-    const snapshot = await this.settings.publicSnapshot();
     const contact = record(snapshot['brand.contact']);
     if ((typeof contact.phone === 'string' && contact.phone.trim()) || (typeof contact.email === 'string' && contact.email.trim())) {
       paths.set('/lien-he', null);

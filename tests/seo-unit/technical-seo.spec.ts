@@ -124,14 +124,17 @@ test.describe('title policy (§21)', () => {
 });
 
 test.describe('schema graph (§26–§41, §62)', () => {
-  test('home: Organization + WebSite + WebPage with stable ids; nothing when the gate is closed', () => {
+  test('home: Organization + WebSite + WebPage with stable ids; off only via the Admin core switch', () => {
     const graph = withIndexingEnv(() => buildSiteGraph(site(), { path: '/', title: 'Cúc Phương Travel' }));
     expect(byType(graph, 'Organization')?.['@id']).toBe(`${ORIGIN}/#organization`);
     expect(byType(graph, 'WebSite')?.['@id']).toBe(`${ORIGIN}/#website`);
     expect(byType(graph, 'WebPage')?.['@id']).toBe(`${ORIGIN}/#webpage`);
     expect(byType(graph, 'Organization')?.telephone).toBeUndefined();
     expect(byType(graph, 'TravelAgency')).toBeUndefined();
-    expect(withIndexingEnv(() => buildSiteGraph(site(), { path: '/', title: 'x' }), 'false')).toBeNull();
+    // JSON-LD does not depend on the index lock (templates are validated before launch)…
+    expect(withIndexingEnv(() => buildSiteGraph(site(), { path: '/', title: 'x' }), 'false')).not.toBeNull();
+    // …but the Admin "core" switch turns it off.
+    expect(buildSiteGraph(site({ 'seo.structuredData': { core: false } }), { path: '/', title: 'x' })).toBeNull();
   });
 
   test('TravelAgency only in Owner-verified mode with real phone + address', () => {
@@ -188,10 +191,10 @@ test.describe('schema graph (§26–§41, §62)', () => {
     assertNoForbidden(graph);
   });
 
-  test('destination: TouristDestination url#destination, illustrative map pins never become geo', () => {
+  test('destination: TouristAttraction url#destination, illustrative map pins never become geo', () => {
     const destination = { id: 'd1', name: 'Động Người Xưa', summary: 'Hang động', description: LONG, body: doc(LONG), image: { src: '/media/d.webp', alt: 'd' }, mapPos: { x: 10, y: 20 }, isDemo: false } as unknown as Destination;
     const graph = withIndexingEnv(() => buildDestinationGraph(site(), destination, '/diem-den/dong-nguoi-xua'));
-    expect(byType(graph, 'TouristDestination')?.['@id']).toBe(`${ORIGIN}/diem-den/dong-nguoi-xua#destination`);
+    expect(byType(graph, 'TouristAttraction')?.['@id']).toBe(`${ORIGIN}/diem-den/dong-nguoi-xua#destination`);
     assertNoForbidden(graph);
   });
 
