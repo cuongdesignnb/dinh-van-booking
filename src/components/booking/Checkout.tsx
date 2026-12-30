@@ -34,6 +34,7 @@ import {
 import { formatDayLabel } from '@/lib/dates';
 import { formatVnd } from '@/lib/format';
 import { ApiError, apiRequest } from '@/lib/api/client';
+import { trackOnce } from '@/lib/analytics';
 import { dateError, nights as nightsOf, parseSelection, readParam, selectionQuery, type Selection } from '@/lib/selection';
 import { validateEmail, validateMessage, validateName, validatePhone } from '@/lib/validation';
 import { publicSetting, publicText } from '@/lib/public-content';
@@ -417,6 +418,10 @@ function CheckoutForm({ stay, room: initialRoom, initial }: { stay: Stay; room: 
         body: JSON.stringify(contact),
       });
       pendingHold.current = null;
+      const funnel = { lead_type: 'booking_request', item_id: room.id, nights: quote.snapshot?.nights?.length || undefined };
+      trackOnce('generate_lead', receipt.id, funnel);
+      // A held request is not a booking yet: only a confirmed status counts as one.
+      if (receipt.bookingStatus === 'confirmed') trackOnce('booking_confirmed', receipt.id, { ...funnel, currency: 'VND', value: Number(receipt.totalVnd) || undefined });
       setBookingReceipt(receipt);
       setRecovery('none');
       setStage('submitted');

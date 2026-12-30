@@ -10,6 +10,7 @@ import { formatShort } from '@/lib/dates';
 import { onFocusSearch } from '@/lib/events';
 import { selectionQuery } from '@/lib/selection';
 import { useSiteData } from '@/components/site/SiteDataProvider';
+import { nightsBetween, trackEvent } from '@/lib/analytics';
 
 type Open = null | 'in' | 'out' | 'guests';
 export type SearchOption = { value: string; label: string };
@@ -87,6 +88,7 @@ export function BookingSearch({ areas = [], types = [], areaLabel = '' }: { area
     }
     if (area) query.set('area', area);
     if (type) query.set('types', type);
+    trackEvent('search_availability', { method: 'stay_list', check_in: checkIn || undefined, check_out: checkOut || undefined, nights: nightsBetween(checkIn, checkOut), adults, children, area: area || undefined });
     router.push(`/phong-nghi?${query}`);
   };
 

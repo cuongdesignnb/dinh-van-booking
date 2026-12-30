@@ -39,6 +39,7 @@ import type { RichDocument } from '@/lib/content/rich-document';
 import { publicSetting, publicText, richDocumentHasContent } from '@/lib/public-content';
 import '@/styles/stay-detail.css';
 import '@/styles/stay-page.css';
+import { TrackViewItem } from '@/components/seo/TrackViewItem';
 
 type Params = {
   params: Promise<{ slug: string }>;
@@ -276,6 +277,7 @@ export default async function StayDetailPage({ params, searchParams }: Params) {
 
   return (
     <PageShell className="page-detail">
+      <TrackViewItem id={slug} name={stay.name} category="stay" />
       <JsonLd data={structuredData} />
       <Suspense fallback={<div className="detail-shell detail-loading">Đang tải…</div>}>
         <BookingProvider stay={stay}>{content}</BookingProvider>

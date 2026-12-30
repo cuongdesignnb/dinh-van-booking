@@ -17,6 +17,7 @@ import { isSeoSchemaAllowed } from '@/lib/seo/policy';
 import { buildDestinationGraph } from '@/lib/seo/schema';
 import '@/styles/site/detail.css';
 import '@/styles/stay-detail.css';
+import { TrackViewItem } from '@/components/seo/TrackViewItem';
 
 type Props = {
   params: Promise<{ slug: string }>;
@@ -88,6 +89,7 @@ export default async function DestinationDetailPage({ params, searchParams }: Pr
           </div>
         </aside>
       </div>
+      <TrackViewItem id={slug} name={destination.name} category="destination" />
       <JsonLd data={isSeoSchemaAllowed(site, destination.publicPath, {
         eligible: isSubstantivePublicContent(destination.body ?? destination.description),
         noindex: destination.noindex,

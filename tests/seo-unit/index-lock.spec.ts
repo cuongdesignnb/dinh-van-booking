@@ -20,7 +20,7 @@ function site(seo: Record<string, unknown> = {}, extra: Record<string, unknown> 
     seo: { canonicalBase: ORIGIN, robotsIndex: true, defaultTitle: 'Cúc Phương Travel', ...seo },
     media: {},
     ...extra,
-  } as PublicSiteData;
+  } as unknown as PublicSiteData;
 }
 
 function withEnv<T>(env: { allowed?: string; origin?: string }, fn: () => T): T {

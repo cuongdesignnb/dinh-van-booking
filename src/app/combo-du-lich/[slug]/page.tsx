@@ -16,6 +16,7 @@ import { buildComboGraph } from '@/lib/seo/schema';
 import { comboPriceUnitLabel } from '@/lib/catalog/combo-pricing';
 import { formatVnd } from '@/lib/format';
 import '@/styles/site/detail.css';
+import { TrackViewItem } from '@/components/seo/TrackViewItem';
 
 type Props = {
   params: Promise<{ slug: string }>;
@@ -102,6 +103,7 @@ export default async function ComboDetailPage({ params, searchParams }: Props) {
           </div>
         </aside>
       </div>
+      <TrackViewItem id={combo.slug} name={combo.title} category="combo" />
       <JsonLd data={isSeoSchemaAllowed(site, combo.publicPath, {
         eligible: !!combo.image && isSubstantivePublicContent(combo.body),
         noindex: combo.noindex,

@@ -174,9 +174,9 @@ const FIELD_META: Record<string, FieldMeta> = {
   'seo.structuredData.localBusiness': { label: 'Đã xác minh thông tin doanh nghiệp (TravelAgency)', kind: 'boolean', help: 'Chỉ bật khi tên, số điện thoại, địa chỉ và khu vực phục vụ trong Cài đặt là thật và đang hiển thị trên website. Khi tắt, Schema chỉ dùng Organization.' },
   'seo.structuredData.vacationRental': { label: 'Schema Vacation Rental', kind: 'boolean', help: 'Đang khóa theo điều kiện eligibility và tích hợp Google Hotels; không bật chỉ bằng một công tắc.' },
 
-  'analytics.providers.googleAnalyticsId': { label: 'Mã Google Analytics', placeholder: 'G-XXXXXXXXXX' },
+  'analytics.providers.googleAnalyticsId': { label: 'Measurement ID GA4', placeholder: 'G-XXXXXXXXXX', help: 'Lấy trong GA4 › Quản trị › Luồng dữ liệu › Web. Sự kiện gửi: page_view, click_phone, click_zalo, search_availability, view_item, request_quote, generate_lead (chỉ khi máy chủ đã lưu yêu cầu), booking_confirmed (chỉ khi đơn đã xác nhận).' },
   'analytics.providers.metaPixelId': { label: 'Mã Meta Pixel' },
-  'analytics.providers.enabled': { label: 'Bật tích hợp thống kê', kind: 'boolean', help: 'Chỉ bật khi đã nhập mã theo dõi thật.' },
+  'analytics.providers.enabled': { label: 'Bật Google Analytics 4', kind: 'boolean', help: 'Chỉ chạy trên tên miền chính, sau khi khách bấm Đồng ý ở thông báo thống kê; không chạy ở trang quản trị và cổng đối tác. Không gửi tên, số điện thoại hay nội dung form. Có hiệu lực ngay, không cần build lại.' },
   'home.sections.order': { label: 'Thứ tự các khối trang chủ', kind: 'ordered', options: SECTIONS, help: 'Dùng nút lên/xuống để sắp xếp thứ tự hiển thị.' },
   'home.sections.hidden': { label: 'Ẩn các khối trang chủ', kind: 'multi', options: SECTIONS },
   'site.header.mottoLine1': { label: 'Khẩu hiệu — dòng 1' },
@@ -1041,5 +1041,10 @@ export function validateSetting(settingKey: string, value: unknown): string | nu
     }
     return null;
   };
-  return visit('', value);
+  const issue = visit('', value);
+  if (issue || settingKey !== 'analytics.providers' || !isRecord(value)) return issue;
+  const id = typeof value.googleAnalyticsId === 'string' ? value.googleAnalyticsId.trim() : '';
+  if (id && !/^G-[A-Z0-9]{4,15}$/i.test(id)) return 'Mã Google Analytics: nhập Measurement ID GA4 dạng G-XXXXXXXXXX.';
+  if (value.enabled === true && !id) return 'Bật tích hợp thống kê: nhập Measurement ID GA4 trước.';
+  return null;
 }

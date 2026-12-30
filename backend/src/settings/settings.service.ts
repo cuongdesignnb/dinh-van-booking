@@ -45,6 +45,22 @@ function referencedMediaIds(value: unknown, result = new Set<string>()): Set<str
   return result;
 }
 
+/**
+ * GA4 can be switched on only with a real Measurement ID (G-XXXXXXXXXX). The ID
+ * is stored upper-cased; an invalid one is rejected instead of silently saved.
+ */
+export function normalizeAnalytics(value: unknown): unknown {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
+  const next = { ...(value as Record<string, unknown>) };
+  const raw = typeof next.googleAnalyticsId === 'string' ? next.googleAnalyticsId.trim().toUpperCase() : '';
+  if (raw && !/^G-[A-Z0-9]{4,15}$/.test(raw)) {
+    throw new BadRequestException('Mã Google Analytics phải có dạng G-XXXXXXXXXX (Measurement ID của GA4).');
+  }
+  next.googleAnalyticsId = raw || null;
+  if (next.enabled === true && !raw) throw new BadRequestException('Nhập Measurement ID GA4 trước khi bật thống kê.');
+  return next;
+}
+
 @Injectable()
 export class SettingsService {
   constructor(private readonly prisma: PrismaService) {}
@@ -178,6 +194,7 @@ export class SettingsService {
    * uses the same TipTap whitelist as articles (`content.editor` blocks).
    */
   private async normalize(key: string, value: unknown): Promise<unknown> {
+    if (key === 'analytics.providers') return normalizeAnalytics(value);
     if (key !== 'about.page') return value;
     const editor = await this.get<{ allowedBlocks: string[] }>('content.editor');
     return normalizeAboutPage(value, { allowedBlocks: editor.allowedBlocks });

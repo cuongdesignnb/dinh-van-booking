@@ -7,6 +7,7 @@ import { ArrowRight, BedDouble, CalendarDays, MapPin, Search, Users } from 'luci
 import { useMemo, useState, type FormEvent } from 'react';
 import { StateBlock, StatusPill, type Tone } from '@/components/ui/system';
 import { ApiError, apiRequest } from '@/lib/api/client';
+import { trackEvent } from '@/lib/analytics';
 import type { Selection } from '@/lib/selection';
 
 type AvailabilityItem = {
@@ -111,6 +112,7 @@ export function AvailabilitySearch({ initialSelection }: { initialSelection?: Se
       const response = await apiRequest<SearchResponse>(`/public/availability?${params.toString()}`, { cache: 'no-store' });
       setItems(response.items);
       setEnabled(response.enabled);
+      trackEvent('search_availability', { check_in: checkIn, check_out: checkOut, nights: nightsBetween(checkIn, checkOut), rooms: Number(params.get('rooms')), adults: Number(params.get('adults')), children: Number(params.get('children')), area: area || undefined, result_count: response.items.length });
       setSearched(true);
       setSearchedRange({ checkIn, checkOut });
       setStatusFilter('all');
