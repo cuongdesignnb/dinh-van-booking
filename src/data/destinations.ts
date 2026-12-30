@@ -21,6 +21,24 @@ export const DESTINATION_CATEGORIES: { id: DestinationCategory | 'all'; label: s
 
 export type TipIcon = 'monkey' | 'walk' | 'center' | 'boat' | 'camera' | 'leaf' | 'check' | 'search' | 'plus' | 'mountain' | 'sun' | 'pin' | 'view' | 'food' | 'goat' | 'dish';
 
+/**
+ * Owner-verified facts from the CMS. Every field stays null until the owner
+ * fills it from an official source; nothing here is ever inferred.
+ */
+export interface DestinationFacts {
+  openingHours: string | null;
+  ticketInfo: string | null;
+  seasonNotes: string | null;
+  safetyNotes: string | null;
+  sourceNote: string | null;
+  /** YYYY-MM-DD */
+  verifiedAt: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  /** true = exact GPS point; false = approximate. */
+  coordinatesExact: boolean;
+}
+
 export interface Destination {
   id: string;
   slug?: string;
@@ -52,6 +70,8 @@ export interface Destination {
   mapPos?: { x: number; y: number };
   featured: boolean;
   isDemo?: boolean;
+  /** Verified facts (CMS only; demo fixtures never carry them). */
+  facts?: DestinationFacts;
 }
 
 const img = (src: string, alt: string, width: number, height: number): ImageAsset => ({ src, alt, width, height });

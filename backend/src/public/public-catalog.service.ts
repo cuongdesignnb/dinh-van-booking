@@ -94,6 +94,15 @@ type PublicDestination = {
   location: string | null;
   mapX: unknown;
   mapY: unknown;
+  openingHours: string | null;
+  ticketInfo: string | null;
+  seasonNotes: string | null;
+  safetyNotes: string | null;
+  sourceNote: string | null;
+  verifiedAt: Date | null;
+  latitude: unknown;
+  longitude: unknown;
+  coordinatesExact: boolean;
 };
 
 type PublicCombo = {
@@ -961,6 +970,7 @@ export class PublicCatalogService {
       featured: node.featured,
       category: destination.category,
       location: destination.location,
+      facts: destinationFacts(destination),
       summary: node.excerpt ?? textFromDocument(node.bodyDocument).slice(0, 240),
       description: textFromDocument(node.bodyDocument),
       body: node.bodyDocument,
@@ -1020,4 +1030,31 @@ export class PublicCatalogService {
       isDemo: false,
     };
   }
+}
+
+/**
+ * Owner-verified facts for the public page. Only what the owner entered is
+ * returned (null otherwise), and coordinates are exposed only alongside the
+ * exact/approximate flag so the web never presents an approximate pin as GPS.
+ */
+function destinationFacts(destination: PublicDestination) {
+  const num = (value: unknown): number | null => {
+    if (value === null || value === undefined) return null;
+    const n = Number(value);
+    return Number.isFinite(n) ? n : null;
+  };
+  const latitude = num(destination.latitude);
+  const longitude = num(destination.longitude);
+  const hasCoordinates = latitude !== null && longitude !== null;
+  return {
+    openingHours: destination.openingHours ?? null,
+    ticketInfo: destination.ticketInfo ?? null,
+    seasonNotes: destination.seasonNotes ?? null,
+    safetyNotes: destination.safetyNotes ?? null,
+    sourceNote: destination.sourceNote ?? null,
+    verifiedAt: destination.verifiedAt ? destination.verifiedAt.toISOString().slice(0, 10) : null,
+    latitude: hasCoordinates ? latitude : null,
+    longitude: hasCoordinates ? longitude : null,
+    coordinatesExact: hasCoordinates && destination.coordinatesExact === true,
+  };
 }

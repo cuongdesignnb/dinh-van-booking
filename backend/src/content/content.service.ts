@@ -25,6 +25,17 @@ export interface DestinationDetails {
   location?: string | null;
   mapX?: number | null;
   mapY?: number | null;
+  /** Owner-verified facts; each stays null until checked against an official source. */
+  openingHours?: string | null;
+  ticketInfo?: string | null;
+  seasonNotes?: string | null;
+  safetyNotes?: string | null;
+  sourceNote?: string | null;
+  /** YYYY-MM-DD */
+  verifiedAt?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  coordinatesExact?: boolean;
 }
 
 export interface ComboActivityDetails {
@@ -580,21 +591,11 @@ export class ContentService {
     if (kind === 'destination') {
       const destination = details?.destination;
       if (!destination?.category?.trim()) throw new BadRequestException('Điểm đến cần có nhóm phân loại');
+      const data = destinationRowData(destination);
       await tx.destination.upsert({
         where: { contentId },
-        create: {
-          contentId,
-          category: destination.category.trim().slice(0, 100),
-          location: destination.location?.trim().slice(0, 160) || null,
-          mapX: destination.mapX ?? null,
-          mapY: destination.mapY ?? null,
-        },
-        update: {
-          category: destination.category.trim().slice(0, 100),
-          location: destination.location?.trim().slice(0, 160) || null,
-          mapX: destination.mapX ?? null,
-          mapY: destination.mapY ?? null,
-        },
+        create: { contentId, ...data },
+        update: data,
       });
       return;
     }
@@ -817,7 +818,7 @@ export class ContentService {
     updatedAt: Date;
     media?: Array<{ mediaId: string; role: string; position: number; media: { storageKey: string } }>;
     routes?: Array<{ path: string }>;
-    destination?: { category: string; location: string | null; mapX: unknown; mapY: unknown } | null;
+    destination?: DestinationRow | null;
     article?: { authorName: string | null; readMinutes: number | null } | null;
     combo?: {
       code: string;
@@ -875,7 +876,7 @@ export class ContentService {
 
   private detailsFromRow(row: {
     kind: string;
-    destination?: { category: string; location: string | null; mapX: unknown; mapY: unknown } | null;
+    destination?: DestinationRow | null;
     article?: { authorName: string | null; readMinutes: number | null } | null;
     combo?: {
       code: string;
@@ -906,12 +907,7 @@ export class ContentService {
   }): ContentDetails {
     if (row.kind === 'destination' && row.destination) {
       return {
-        destination: {
-          category: row.destination.category,
-          location: row.destination.location,
-          mapX: row.destination.mapX === null ? null : Number(row.destination.mapX),
-          mapY: row.destination.mapY === null ? null : Number(row.destination.mapY),
-        },
+        destination: destinationDetailsFromRow(row.destination),
       };
     }
     if (row.kind === 'article' && row.article) {
@@ -953,4 +949,96 @@ export class ContentService {
   private stringList(value: unknown): string[] {
     return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
   }
+}
+
+type DestinationRow = {
+  category: string;
+  location: string | null;
+  mapX: unknown;
+  mapY: unknown;
+  openingHours: string | null;
+  ticketInfo: string | null;
+  seasonNotes: string | null;
+  safetyNotes: string | null;
+  sourceNote: string | null;
+  verifiedAt: Date | null;
+  latitude: unknown;
+  longitude: unknown;
+  coordinatesExact: boolean;
+};
+
+const FACT_TEXT_MAX = 2000;
+
+function factText(value: string | null | undefined, max = FACT_TEXT_MAX): string | null {
+  const trimmed = value?.trim();
+  return trimmed ? trimmed.slice(0, max) : null;
+}
+
+function decimalOrNull(value: unknown): number | null {
+  if (value === null || value === undefined) return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
+/**
+ * Validates and normalises the destination relation row. Facts are only ever
+ * what the owner typed: blank strings become null, and the rules below stop a
+ * half-verified record (hours/tickets without a date, exact pin without GPS)
+ * from reaching the public page.
+ */
+export function destinationRowData(destination: DestinationDetails) {
+  const openingHours = factText(destination.openingHours);
+  const ticketInfo = factText(destination.ticketInfo);
+  const verifiedRaw = destination.verifiedAt?.trim() || null;
+  let verifiedAt: Date | null = null;
+  if (verifiedRaw) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(verifiedRaw)) throw new BadRequestException('Ngày xác minh phải theo dạng YYYY-MM-DD');
+    verifiedAt = new Date(`${verifiedRaw}T00:00:00.000Z`);
+    if (Number.isNaN(verifiedAt.getTime()) || verifiedAt.toISOString().slice(0, 10) !== verifiedRaw) {
+      throw new BadRequestException('Ngày xác minh không hợp lệ');
+    }
+    if (verifiedAt.getTime() > Date.now() + 24 * 3600 * 1000) throw new BadRequestException('Ngày xác minh không được ở tương lai');
+  }
+  if ((openingHours || ticketInfo) && !verifiedAt) {
+    throw new BadRequestException('Giờ mở cửa hoặc thông tin vé cần có ngày xác minh');
+  }
+  const latitude = destination.latitude ?? null;
+  const longitude = destination.longitude ?? null;
+  if ((latitude === null) !== (longitude === null)) throw new BadRequestException('Cần nhập đủ cả vĩ độ và kinh độ');
+  if (latitude !== null && (latitude < -90 || latitude > 90)) throw new BadRequestException('Vĩ độ phải trong khoảng -90 đến 90');
+  if (longitude !== null && (longitude < -180 || longitude > 180)) throw new BadRequestException('Kinh độ phải trong khoảng -180 đến 180');
+  const coordinatesExact = latitude !== null && destination.coordinatesExact === true;
+  return {
+    category: destination.category.trim().slice(0, 100),
+    location: destination.location?.trim().slice(0, 160) || null,
+    mapX: destination.mapX ?? null,
+    mapY: destination.mapY ?? null,
+    openingHours,
+    ticketInfo,
+    seasonNotes: factText(destination.seasonNotes),
+    safetyNotes: factText(destination.safetyNotes),
+    sourceNote: factText(destination.sourceNote, 500),
+    verifiedAt,
+    latitude,
+    longitude,
+    coordinatesExact,
+  };
+}
+
+function destinationDetailsFromRow(row: DestinationRow): DestinationDetails {
+  return {
+    category: row.category,
+    location: row.location,
+    mapX: decimalOrNull(row.mapX),
+    mapY: decimalOrNull(row.mapY),
+    openingHours: row.openingHours,
+    ticketInfo: row.ticketInfo,
+    seasonNotes: row.seasonNotes,
+    safetyNotes: row.safetyNotes,
+    sourceNote: row.sourceNote,
+    verifiedAt: row.verifiedAt ? row.verifiedAt.toISOString().slice(0, 10) : null,
+    latitude: decimalOrNull(row.latitude),
+    longitude: decimalOrNull(row.longitude),
+    coordinatesExact: row.coordinatesExact,
+  };
 }

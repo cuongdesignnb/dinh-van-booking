@@ -35,6 +35,8 @@ export type SchemaInputs = {
   roomTypeCount?: number;
   itineraryDays?: number;
   authorName?: string | null;
+  /** Destination has owner-entered lat/lng marked exact. */
+  exactCoordinates?: boolean;
 };
 
 /** What the public page will emit once published and indexable; mirrors `src/lib/seo/schema.ts`. */
@@ -61,7 +63,10 @@ export function schemaStatus(input: SchemaInputs): SchemaStatusItem[] {
     items.push({ type: 'Offer', ok: false, note: 'chưa bật: cần lịch khởi hành và giá công khai đã xác minh' });
   } else if (input.kind === 'destination') {
     items.push(entity('TouristAttraction', base));
-    items.push({ type: 'GeoCoordinates', ok: false, note: 'bỏ qua: toạ độ bản đồ minh hoạ không phải toạ độ thật' });
+    items.push(input.exactCoordinates
+      ? { type: 'GeoCoordinates', ok: true, note: 'từ toạ độ GPS chính xác đã nhập' }
+      : { type: 'GeoCoordinates', ok: false, note: 'bỏ qua: chưa có toạ độ GPS chính xác (ghim bản đồ minh hoạ và toạ độ gần đúng không được dùng)' });
+    items.push({ type: 'OpeningHoursSpecification', ok: false, note: 'không phát: giờ mở cửa là văn bản tự do, chỉ hiển thị trên trang' });
   } else if (input.kind === 'article') {
     items.push(entity('BlogPosting', [...base, [!!input.authorName?.trim(), 'tác giả']]));
   }

@@ -239,6 +239,16 @@ export function buildComboGraph(site: PublicSiteData, combo: {
   return graph;
 }
 
+/** GeoCoordinates only for an exact, in-range GPS point; approximate pins are never emitted. */
+export function destinationGeo(destination: Pick<Destination, 'facts'>): Record<string, JsonValue> | null {
+  const facts = destination.facts;
+  if (!facts?.coordinatesExact) return null;
+  const { latitude, longitude } = facts;
+  if (typeof latitude !== 'number' || typeof longitude !== 'number' || !Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
+  if (Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return null;
+  return { '@type': 'GeoCoordinates', latitude, longitude };
+}
+
 export function buildDestinationGraph(site: PublicSiteData, destination: Destination, path: string): JsonValue | null {
   const graph = buildSiteGraph(site, { path, title: destination.name, description: destination.summary, breadcrumbs: [{ label: 'Trang chủ', href: PUBLIC_ROUTES.home }, { label: 'Điểm đến', href: PUBLIC_ROUTES.destinations }, { label: destination.name }] });
   const origin = siteOrigin(site);
@@ -247,7 +257,10 @@ export function buildDestinationGraph(site: PublicSiteData, destination: Destina
   const image = imageList(origin, destination.image);
   const page = findNode(graph, 'WebPage');
   if (page) page.mainEntity = { '@id': `${url}#destination` };
-  // No GeoCoordinates: destination map X/Y are illustrative pin positions, not lat/lng.
+  // Map X/Y are illustrative pin positions, never lat/lng. GeoCoordinates come
+  // only from owner-entered GPS explicitly marked exact. Opening hours stay out
+  // of the schema: they are free text, not a structured specification.
+  const geo = destinationGeo(destination);
   graphNodes(graph).push({
     '@type': 'TouristAttraction',
     '@id': `${url}#destination`,
@@ -255,6 +268,7 @@ export function buildDestinationGraph(site: PublicSiteData, destination: Destina
     url,
     ...(destination.summary ? { description: destination.summary } : {}),
     ...(image ? { image } : {}),
+    ...(geo ? { geo } : {}),
   });
   return graph;
 }

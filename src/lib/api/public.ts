@@ -1,6 +1,6 @@
 import { cache } from 'react';
 import type { Combo } from '@/data/combos';
-import type { Destination } from '@/data/destinations';
+import type { Destination, DestinationFacts } from '@/data/destinations';
 import type { ImageAsset, Review, RoomType } from '@/data/types';
 import type { Stay } from '@/data/stays';
 import type { RichDocument } from '@/lib/content/rich-document';
@@ -337,7 +337,36 @@ type ApiDestination = {
   lastPublicChangedAt?: string | null;
   featured?: boolean;
   isDemo?: boolean;
+  facts?: Partial<DestinationFacts> | null;
 };
+
+function factString(value: unknown): string | null {
+  return typeof value === 'string' && value.trim() ? value.trim() : null;
+}
+
+function factNumber(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+/** Normalises the API's facts block; anything missing or malformed becomes null. */
+export function normalizeDestinationFacts(raw: Partial<DestinationFacts> | null | undefined): DestinationFacts {
+  const verifiedAt = factString(raw?.verifiedAt);
+  const latitude = factNumber(raw?.latitude);
+  const longitude = factNumber(raw?.longitude);
+  const hasCoordinates = latitude !== null && longitude !== null
+    && Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180;
+  return {
+    openingHours: factString(raw?.openingHours),
+    ticketInfo: factString(raw?.ticketInfo),
+    seasonNotes: factString(raw?.seasonNotes),
+    safetyNotes: factString(raw?.safetyNotes),
+    sourceNote: factString(raw?.sourceNote),
+    verifiedAt: verifiedAt && /^\d{4}-\d{2}-\d{2}$/.test(verifiedAt) ? verifiedAt : null,
+    latitude: hasCoordinates ? latitude : null,
+    longitude: hasCoordinates ? longitude : null,
+    coordinatesExact: hasCoordinates && raw?.coordinatesExact === true,
+  };
+}
 
 const loadPublicDestinations = cache(async (): Promise<Destination[]> => {
   const response = await serverApiRequest<{ items?: ApiDestination[] }>('/public/destinations');
@@ -414,6 +443,7 @@ async function loadPublicDestination(slug: string): Promise<PublicDestinationRec
       gallery: (item.gallery ?? []).map((entry, index) => asset(entry, `Ảnh album ${item.name} ${index + 1}`)).filter((entry): entry is ImageAsset => !!entry),
       featured: item.featured === true,
       isDemo: false,
+      facts: normalizeDestinationFacts(item.facts),
       metaTitle: item.metaTitle ?? null,
       metaDescription: item.metaDescription ?? null,
       noindex: item.noindex === true,

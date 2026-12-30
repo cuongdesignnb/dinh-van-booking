@@ -6,6 +6,7 @@ import { chatDraft } from '@/lib/chat/draft';
 import { PropertyGallery } from '@/components/stay-detail/PropertyGallery';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { RichContentRenderer } from '@/components/content/RichContentRenderer';
+import { DestinationFactsCard } from '@/components/content/DestinationFactsCard';
 import { PageShell } from '@/components/layout/PageShell';
 import { PageHero } from '@/components/site/PageHero';
 import { JsonLd } from '@/components/seo/JsonLd';
@@ -65,6 +66,8 @@ export default async function DestinationDetailPage({ params, searchParams }: Pr
               ? <RichContentRenderer document={destination.body} className="cp-detail__body" />
               : destination.description && <p className="cp-detail__body">{destination.description}</p>}
           </section>
+
+          <DestinationFactsCard facts={destination.facts} />
 
           {gallery.length > 1 && <section className="cp-detail__card cp-detail__gallery" aria-label="Thư viện ảnh">
             <PropertyGallery images={gallery} name={destination.name} />
