@@ -229,6 +229,18 @@ function approvedOrigin(value: unknown): string | null {
   }
 }
 
+/** `srcset` from the stored WebP renditions plus the full file, smallest first; null without renditions. */
+export function srcSetOf(row: { storageKey: string; width: number | null; renditions: unknown }): string | null {
+  const renditions = Object.values(record(row.renditions))
+    .map((value) => record(value))
+    .filter((value): value is { url: string; width: number } => typeof value.url === 'string' && value.url.startsWith('/media/') && typeof value.width === 'number');
+  if (!renditions.length || !row.width) return null;
+  return [...renditions.filter((item) => item.width < row.width!), { url: `/media/${row.storageKey}`, width: row.width }]
+    .sort((a, b) => a.width - b.width)
+    .map((item) => `${item.url} ${item.width}w`)
+    .join(', ');
+}
+
 function textOf(value: unknown): string {
   return documentToText(value) || (typeof value === 'string' ? value.trim() : '');
 }
@@ -251,7 +263,7 @@ export class PublicCatalogService {
     const mediaIds = [...new Set([...mediaIdsIn(settings), ...Object.values(ids).filter((id): id is string => typeof id === 'string' && id.length > 0)])];
     const rows = mediaIds.length ? await this.prisma.mediaAsset.findMany({
       where: { id: { in: mediaIds }, isDemo: false, visibility: 'public', processingStatus: 'ready' },
-      select: { id: true, storageKey: true, originalFilename: true, altText: true, caption: true, width: true, height: true },
+      select: { id: true, storageKey: true, originalFilename: true, altText: true, caption: true, width: true, height: true, renditions: true },
     }) : [];
     const byId = new Map(rows.map((row) => [row.id, row]));
     const toAsset = (id: unknown) => {
@@ -265,6 +277,7 @@ export class PublicCatalogService {
         width: row.width ?? undefined,
         height: row.height ?? undefined,
         caption: row.caption ?? undefined,
+        ...(srcSetOf(row) ? { srcSet: srcSetOf(row) } : {}),
       };
     };
     const assets = Object.fromEntries(rows.map((row) => [row.id, toAsset(row.id)]));
@@ -310,7 +323,15 @@ export class PublicCatalogService {
         && dataMode.usesDemoData !== true
         && typeof identity.name === 'string' && !!identity.name.trim()
         && !!identityDescription,
-      canonicalOrigin: origin && origin === approved ? origin : null,
+      // Canonical URLs always point at the production domain (same fallback as the
+      // website); `canonicalApproved` says whether it is also the Owner-approved one.
+      canonicalOrigin: origin ?? approved ?? 'https://cucphuongtravel.com',
+      canonicalApproved: !!origin && origin === approved,
+      locks: {
+        deployment: deploymentAllows,
+        admin: seo.robotsIndex === true,
+        approvedDomain: !!origin && origin === approved,
+      },
       blockedReasons,
       structuredData: {
         core: record(settings['seo.structuredData']).core !== false,

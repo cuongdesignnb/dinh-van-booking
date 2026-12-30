@@ -26,6 +26,8 @@ interface SettingsPayload {
 interface SeoPolicyPayload {
   indexingAllowed: boolean;
   canonicalOrigin: string | null;
+  canonicalApproved?: boolean;
+  locks?: { deployment: boolean; admin: boolean; approvedDomain: boolean };
   blockedReasons: string[];
   structuredData: {
     core: boolean;
@@ -145,8 +147,14 @@ export function SettingsScreen() {
         <>
           {seoPolicy && (group === 'all' || group === 'seo') && (
             <section className={`settings-screen__message ${seoPolicy.indexingAllowed ? 'settings-screen__message--success' : 'settings-screen__message--error'}`} aria-live="polite">
-              <strong>{seoPolicy.indexingAllowed ? 'Website đã qua cổng cấu hình index.' : 'Website hiện đang được bảo vệ khỏi index.'}</strong>
-              {seoPolicy.canonicalOrigin && <span> Domain đang cấu hình: {seoPolicy.canonicalOrigin}.</span>}
+              <strong>{seoPolicy.indexingAllowed ? 'Đã mở index: Google được phép lập chỉ mục các trang đủ điều kiện.' : 'Đang khóa index: mọi trang trả noindex (thẻ meta và header HTTP), sitemap rỗng.'}</strong>
+              {seoPolicy.canonicalOrigin && <span> Canonical trỏ về: {seoPolicy.canonicalOrigin}.</span>}
+              {seoPolicy.locks && <ul className="settings-screen__locks" aria-label="Ba khóa index">
+                <li>{seoPolicy.locks.deployment ? '✓' : '✗'} Máy chủ cho phép (biến môi trường <code>SEO_INDEXING_ALLOWED=true</code>, do người vận hành đặt khi Owner duyệt launch)</li>
+                <li>{seoPolicy.locks.admin ? '✓' : '✗'} Công tắc “Cho phép index” trong SEO mặc định (chỉ tài khoản có quyền sửa cài đặt)</li>
+                <li>{seoPolicy.locks.approvedDomain ? '✓' : '✗'} Domain chính thức trong SEO mặc định khớp <code>SEO_APPROVED_CANONICAL_ORIGIN</code> của máy chủ</li>
+              </ul>}
+              <p>Cần đủ cả ba khóa mới mở index; deploy, khởi động lại hay migration không tự bật khóa nào. Khi đã mở, trang nháp, trang mỏng, trang tra cứu, đối tác và URL có tham số vẫn giữ noindex.</p>
               {seoPolicy.blockedReasons.length > 0 && <ul>{seoPolicy.blockedReasons.map((reason) => <li key={reason}>{reason}</li>)}</ul>}
               <p>Offers, review aggregate và Vacation Rental vẫn bị khóa tới khi có API, dữ liệu và xác minh đủ điều kiện.</p>
             </section>

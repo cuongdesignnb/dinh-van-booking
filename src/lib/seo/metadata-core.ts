@@ -128,7 +128,8 @@ export function metadataForSite(site: PublicSiteData, options: MetadataOptions):
   // Static brand icons (src/app/favicon.ico, icon.png, apple-icon.png) never
   // depend on the API being up, unlike the old /api/v1/public/favicon.png.
   result.icons = {
-    icon: [{ url: '/favicon.ico', sizes: '48x48' }, { url: '/icon.png', type: 'image/png', sizes: '512x512' }],
+    // /favicon.ico is linked by Next from src/app/favicon.ico.
+    icon: [{ url: '/icon.png', type: 'image/png', sizes: '512x512' }],
     apple: [{ url: '/apple-icon.png', sizes: '180x180' }],
   };
   return result;

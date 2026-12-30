@@ -298,7 +298,8 @@ html[data-focus-source='keyboard'] .hs__field:focus-within {
 
 .hs__value[data-empty] {
   font-weight: 500;
-  color: var(--dvb-ink-faint);
+  /* --dvb-ink-faint is 3.7:1 on white; placeholder text needs 4.5:1. */
+  color: var(--dvb-ink-soft);
 }
 
 .hs__select {

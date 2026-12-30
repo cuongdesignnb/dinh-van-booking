@@ -17,6 +17,8 @@ export interface PublicMediaAsset {
   width?: number;
   height?: number;
   caption?: string;
+  /** Responsive WebP renditions (`url 320w, …`), when the file has them. */
+  srcSet?: string;
 }
 
 export interface PublicSeoUrl {

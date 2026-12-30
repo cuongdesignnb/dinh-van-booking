@@ -21,7 +21,7 @@ import { getPublicCombos, getPublicDestinations, getPublicReviews, getPublicSeoU
 import { buildPageMetadata } from '@/lib/seo/metadata';
 import { isSeoSchemaAllowed } from '@/lib/seo/policy';
 import { buildSiteGraph } from '@/lib/seo/schema';
-import { publicAsset, publicSectionHidden, publicSectionOrder, publicSetting, publicText, richDocumentHasContent } from '@/lib/public-content';
+import { publicAsset, publicRecord, publicSectionHidden, publicSectionOrder, publicSetting, publicText, richDocumentHasContent } from '@/lib/public-content';
 import { richDocumentToText } from '@/lib/content/rich-document';
 import type { ReactNode } from 'react';
 import type { Stay } from '@/data/stays';
@@ -60,7 +60,12 @@ export default async function HomePage({ searchParams }: Props) {
   ]);
   // WebSite + Organization describe the brand itself; they do not depend on listings.
   const structuredData = isSeoSchemaAllowed(site, '/', { eligible: true, searchParams: query })
-    ? buildSiteGraph(site, { path: '/', title: typeof site.seo.defaultTitle === 'string' ? site.seo.defaultTitle : site.identity.name!, description: typeof site.seo.defaultDescription === 'string' ? site.seo.defaultDescription : richDocumentToText(site.identity.description) })
+    ? buildSiteGraph(site, {
+      // Same title/description as the page's <title> and meta description (Admin › SEO theo từng trang › Trang chủ).
+      path: '/',
+      title: publicText(publicRecord(publicSetting(site, 'seo.pages').home).title) || (typeof site.seo.defaultTitle === 'string' ? site.seo.defaultTitle : site.identity.name!),
+      description: publicText(publicRecord(publicSetting(site, 'seo.pages').home).description) || (typeof site.seo.defaultDescription === 'string' ? site.seo.defaultDescription : richDocumentToText(site.identity.description)),
+    })
     : null;
   const configs = {
     hero: publicSetting(site, 'home.hero'),
